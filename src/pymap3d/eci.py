@@ -8,17 +8,10 @@ import sys
 
 try:
     import numpy
-    import astropy.units as u
-    from astropy.coordinates import (
-        GCRS,
-        ITRS,
-        CartesianDifferential,
-        CartesianRepresentation,
-        EarthLocation,
-    )
 except ImportError:
     pass
 
+from ._astropy import have_astropy
 from .earth_orientation import (
     eci_to_ecef_matrix,
     eci_to_ecef_matrix_rate,
@@ -77,7 +70,7 @@ def eci2ecef(
         z ECEF coordinate
     """
 
-    if "astropy" in sys.modules and not force_non_astropy:
+    if not force_non_astropy and have_astropy():
         warn_eop_ignored(delta_ut1, xp, yp)
         xe, ye, ze = eci2ecef_astropy(x, y, z, time)
     else:
@@ -92,6 +85,9 @@ def eci2ecef_astropy(x, y, z, t: datetime) -> tuple:
 
     see eci2ecef() for description
     """
+
+    import astropy.units as u
+    from astropy.coordinates import GCRS, ITRS, CartesianRepresentation
 
     gcrs = GCRS(CartesianRepresentation(x * u.m, y * u.m, z * u.m), obstime=t)
     itrs = gcrs.transform_to(ITRS(obstime=t))
@@ -169,7 +165,7 @@ def ecef2eci(
         z ECI coordinate
     """
 
-    if "astropy" in sys.modules and not force_non_astropy:
+    if not force_non_astropy and have_astropy():
         warn_eop_ignored(delta_ut1, xp, yp)
         xe, ye, ze = ecef2eci_astropy(x, y, z, time)
     else:
@@ -182,6 +178,9 @@ def ecef2eci_astropy(x, y, z, t: datetime) -> tuple:
     """ecef2eci using Astropy
     see ecef2eci() for description
     """
+    import astropy.units as u
+    from astropy.coordinates import GCRS, ITRS, CartesianRepresentation, EarthLocation
+
     itrs = ITRS(CartesianRepresentation(x * u.m, y * u.m, z * u.m), obstime=t)
     gcrs = itrs.transform_to(GCRS(obstime=t))
     eci = EarthLocation(*gcrs.cartesian.xyz)
@@ -228,7 +227,7 @@ def eci2ecef_state(
     with the Earth.
     """
 
-    if "astropy" in sys.modules and not force_non_astropy:
+    if not force_non_astropy and have_astropy():
         warn_eop_ignored(delta_ut1, xp, yp)
         x, y, z, vx, vy, vz = eci2ecef_state_astropy(x, y, z, vx, vy, vz, time)
     else:
@@ -250,6 +249,9 @@ def eci2ecef_state(
 
 def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     """eci2ecef_state using Astropy."""
+
+    import astropy.units as u
+    from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
     gcrs = GCRS(
         CartesianRepresentation(
@@ -325,7 +327,7 @@ def ecef2eci_state(
     with the Earth.
     """
 
-    if "astropy" in sys.modules and not force_non_astropy:
+    if not force_non_astropy and have_astropy():
         warn_eop_ignored(delta_ut1, xp, yp)
         x, y, z, vx, vy, vz = ecef2eci_state_astropy(x, y, z, vx, vy, vz, time)
     else:
@@ -347,6 +349,9 @@ def ecef2eci_state(
 
 def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     """ecef2eci_state using Astropy."""
+
+    import astropy.units as u
+    from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
     itrs = ITRS(
         CartesianRepresentation(

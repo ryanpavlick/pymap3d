@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from math import tau
-import sys
 import logging
 
+from ._astropy import have_astropy
 from ._typing import FloatLike, DatetimeLike
 from .timeconv import str2dt
 from .earth_orientation import (
@@ -17,14 +17,6 @@ from .earth_orientation import (
     utc_with_offset,
     warn_eop_ignored,
 )
-
-try:
-    import astropy.units as u
-    from astropy.coordinates import Longitude
-    from astropy.time import Time
-except ImportError:
-    pass
-
 
 __all__ = ["datetime2sidereal", "juliandate", "greenwichsrt"]
 
@@ -69,7 +61,7 @@ def datetime2sidereal(
             for t in time
         ]
 
-    if "astropy" in sys.modules and not force_non_astropy:
+    if not force_non_astropy and have_astropy():
         warn_eop_ignored(delta_ut1)
         return datetime2sidereal_astropy(time, lon_radians)
     else:
@@ -80,6 +72,10 @@ def datetime2sidereal_astropy(t: datetime, lon_radians: float):
     """datetime to sidereal time using astropy
     see datetime2sidereal() for description
     """
+
+    import astropy.units as u
+    from astropy.coordinates import Longitude
+    from astropy.time import Time
 
     at = Time(t)
     tsr = at.sidereal_time(

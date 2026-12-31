@@ -1,5 +1,4 @@
 import datetime
-import sys
 
 import pymap3d as pm
 import pytest
@@ -250,7 +249,7 @@ def test_astropy_warns_eop_ignored(func, args):
 
 
 def test_geodetic2eci_uses_eop(monkeypatch):
-    monkeypatch.delitem(sys.modules, "astropy", raising=False)
+    monkeypatch.setattr(pm.eci, "have_astropy", lambda: False)
     lla = (28, -80, 100)
 
     eci = pm.geodetic2eci(*lla, UTC, **EOP)
