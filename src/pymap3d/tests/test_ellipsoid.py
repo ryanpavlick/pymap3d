@@ -42,7 +42,7 @@ xyz0 = (660e3, -4700e3, 4247e3)
         ("venus", 0.0),
         ("moon", 0.0012082158679017317),
         ("mars", 0.005888934691714269),
-        ("jupiter", 0.06604858798757626),
+        ("jupiter", 0.0648743915403122),
         ("io", 0.0075968738044488665),
         ("uranus", 0.022927344575296372),
         ("neptune", 0.01708124697141011),
@@ -51,6 +51,13 @@ xyz0 = (660e3, -4700e3, 4247e3)
 )
 def test_reference(model, f):
     assert pm.Ellipsoid.from_name(model).flattening == approx(f)
+
+
+def test_io_in_meters():
+    ell = pm.Ellipsoid.from_name("io")
+    assert ell.semimajor_axis == approx(1829700.0)
+    assert ell.semiminor_axis == approx(1815800.0)
+    assert pm.geodetic2ecef(0, 0, 1000, ell=ell) == approx((1830700.0, 0, 0))
 
 
 def test_bad_name():
@@ -160,10 +167,10 @@ def test_ellipsoid():
         [42.00225275147522, -82.00647850636021, 2981588.2176235667]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("jupiter")) == approx(
-        [70.59878977380538, -82.00647850636021, -61724955.63313376]
+        [75.14293760577547, -82.00647850636021, -61857142.0472385]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("io")) == approx(
-        [41.82349052780465, -82.00647850636021, 6367054.626528695]
+        [41.947845016196354, -82.00647850636021, 4545360.978227602]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("uranus")) == approx(
         [47.09346719264999, -82.00647850636021, -18904343.65307472]
