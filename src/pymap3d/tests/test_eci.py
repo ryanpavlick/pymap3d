@@ -1,5 +1,4 @@
 import datetime
-import sys
 
 import pymap3d as pm
 import pytest
@@ -214,7 +213,7 @@ def test_eci2ecef_numpy_eop():
 
 def test_geodetic2eci_eop(monkeypatch):
     # use the pure-Python path even if Astropy is installed
-    monkeypatch.delitem(sys.modules, "astropy", raising=False)
+    monkeypatch.setattr(pm.eci, "have_astropy", lambda: False)
     eop = {"delta_ut1": -0.139198, "xp": 0.094, "yp": 0.324}
     lla = [27.880801, -163.722058, 408850.646]
 
