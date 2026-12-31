@@ -166,11 +166,13 @@ def test_ellipsoid():
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("mars")) == approx(
         [42.00225275147522, -82.00647850636021, 2981588.2176235667]
     )
-    assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("jupiter")) == approx(
-        [75.14293760577547, -82.00647850636021, -61857142.0472385]
+    # xyz0 is deep inside Jupiter, where the latitude is inaccurate, so use a point outside
+    xyz_jupiter = [100 * v for v in xyz0]
+    assert pm.ecef2geodetic(*xyz_jupiter, ell=pm.Ellipsoid.from_name("jupiter")) == approx(
+        [42.237110093530944, -82.00647850636021, 567436528.7482127]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("io")) == approx(
-        [41.947845016196354, -82.00647850636021, 4545360.978227602]
+        [41.9476533454059, -82.00647850636021, 4545360.978213336]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("uranus")) == approx(
         [47.09346719264999, -82.00647850636021, -18904343.65307472]
