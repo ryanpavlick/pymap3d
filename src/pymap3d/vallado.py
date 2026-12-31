@@ -8,37 +8,47 @@ Implementation of algorithms from D. Vallado
 
 from __future__ import annotations
 
-from datetime import datetime
-
-from ._typing import FloatLike
+from ._typing import TimesLike
 
 from .earth_orientation import (
+    greenwich_apparent_sidereal_time,
     julian_centuries,
-    juliandate,
     matmul3,
     matvec3,
     nutation_matrix,
     precession_matrix,
     transpose3,
-    utc_to_tt,
+    ut1_tt_juliandate,
 )
 from .mathfun import asin, atan2, cos, degrees, hypot, radians, sin
-from .sidereal import datetime2sidereal
-from .timeconv import str2dt
+from .timeconv import str2dt, times2array
+from .utils import sequence2array
 
 __all__ = ["azel2radec", "radec2azel"]
 
 
-def _j2000_to_date_matrix(time):
-    """Rotation from mean equator and equinox of J2000 to true equator and equinox of date"""
+def _sidereal(time, delta_ut1: float) -> tuple:
+    """
+    Greenwich apparent sidereal time (radians), and rotation from mean equator and equinox of
+    J2000 to true equator and equinox of date
+    """
 
-    if isinstance(time, (tuple, list)):
-        from numpy import moveaxis, array
+    times = times2array(time)
+    utc = str2dt(time) if times is None else times
 
-        return moveaxis(array([_j2000_to_date_matrix(t) for t in time]), 0, -1)
+    jd_ut1, jd_tt = ut1_tt_juliandate(utc, delta_ut1)
+    ttt = julian_centuries(jd_tt)
 
-    ttt = julian_centuries(juliandate(utc_to_tt(str2dt(time))))
-    return matmul3(nutation_matrix(ttt), precession_matrix(ttt))
+    return (
+        greenwich_apparent_sidereal_time(jd_ut1, jd_tt),
+        matmul3(nutation_matrix(ttt), precession_matrix(ttt)),
+    )
+
+
+def _check_latitude(lat) -> None:
+    bad = abs(lat) > 90
+    if bad.any() if hasattr(bad, "any") else bad:
+        raise ValueError("-90 <= lat <= 90")
 
 
 def _rotate_radec(matrix, ra, dec) -> tuple:
@@ -53,7 +63,7 @@ def azel2radec(
     el_deg,
     lat_deg,
     lon_deg,
-    time: datetime,
+    time: TimesLike,
     *,
     delta_ut1: float = 0.0,
 ) -> tuple:
@@ -71,8 +81,8 @@ def azel2radec(
         observer WGS84 latitude [degrees]
     lon_deg : array-like float
         observer WGS84 longitude [degrees]
-    time : datetime.datetime
-        time of observation
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all, or one time per direction or observer.
 
 
     Results
@@ -87,8 +97,8 @@ def azel2radec(
     p.258-259
     """
 
-    if abs(lat_deg) > 90:
-        raise ValueError("-90 <= lat <= 90")
+    az_deg, el_deg, lat_deg, lon_deg = sequence2array(az_deg, el_deg, lat_deg, lon_deg)
+    _check_latitude(lat_deg)
 
     az = radians(az_deg)
     el = radians(el_deg)
@@ -102,10 +112,11 @@ def azel2radec(
         (sin(el) - sin(lat) * sin(dec)) / (cos(dec) * cos(lat)),
     )
 
-    lst = datetime2sidereal(time, lon, force_non_astropy=True, delta_ut1=delta_ut1)  # lon, ra in RADIANS
+    gst, matrix = _sidereal(time, delta_ut1)
+    lst = gst + lon
 
     # %% sidereal time refers to the equinox of date
-    ra, dec = _rotate_radec(transpose3(_j2000_to_date_matrix(time)), lst - lha, dec)
+    ra, dec = _rotate_radec(transpose3(matrix), lst - lha, dec)
 
     """ by definition right ascension [0, 360) degrees """
     return degrees(ra) % 360, degrees(dec)
@@ -116,7 +127,7 @@ def radec2azel(
     dec_deg,
     lat_deg,
     lon_deg,
-    time: datetime,
+    time: TimesLike,
     *,
     delta_ut1: float = 0.0,
 ) -> tuple:
@@ -134,8 +145,8 @@ def radec2azel(
         observer WGS84 latitude [degrees]
     lon_deg : array-like float
         observer WGS84 longitude [degrees]
-    time : datetime.datetime
-        time of observation
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all, or one time per direction or observer.
 
     Results
     -------
@@ -149,8 +160,8 @@ def radec2azel(
     from D. Vallado "Fundamentals of Astrodynamics and Applications "
        4th Edition Ch. 4.4 pg. 266-268
     """
-    if abs(lat_deg) > 90:
-        raise ValueError("-90 <= lat <= 90")
+    ra_deg, dec_deg, lat_deg, lon_deg = sequence2array(ra_deg, dec_deg, lat_deg, lon_deg)
+    _check_latitude(lat_deg)
 
     ra = radians(ra_deg)
     dec = radians(dec_deg)
@@ -158,9 +169,10 @@ def radec2azel(
     lon = radians(lon_deg)
 
     # %% sidereal time refers to the equinox of date
-    ra, dec = _rotate_radec(_j2000_to_date_matrix(time), ra, dec)
+    gst, matrix = _sidereal(time, delta_ut1)
+    ra, dec = _rotate_radec(matrix, ra, dec)
 
-    lst = datetime2sidereal(time, lon, force_non_astropy=True, delta_ut1=delta_ut1)  # RADIANS
+    lst = gst + lon
     # %% Eq. 4-11 p. 267 LOCAL HOUR ANGLE
     lha = lst - ra
     # %% #Eq. 4-12 p. 267

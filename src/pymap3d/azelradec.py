@@ -4,13 +4,13 @@ Azimuth / elevation <==> Right ascension, declination
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from ._astropy import have_astropy
 from .vallado import azel2radec as vazel2radec
 from .vallado import radec2azel as vradec2azel
-from ._typing import FloatLike
+from ._typing import FloatLike, TimesLike
 from .earth_orientation import warn_eop_ignored
+from .eci import _match_times, _missing2nan
+from .utils import sequence2array, unwrap_scalar
 
 __all__ = ["radec2azel", "azel2radec"]
 
@@ -20,7 +20,7 @@ def azel2radec(
     el_deg: FloatLike,
     lat_deg: FloatLike,
     lon_deg: FloatLike,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -38,8 +38,8 @@ def azel2radec(
               observer latitude [-90, 90]
     lon_deg : array-like float
               observer longitude [-180, 180] (degrees)
-    time : datetime.datetime or str
-           time of observation
+    time : datetime.datetime or str, or a list or array of these
+           time of observation. Use one time for all, or one time per direction or observer.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
 
@@ -61,7 +61,7 @@ def azel2radec(
 
 
 def azel2radec_astropy(
-    az_deg: FloatLike, el_deg: FloatLike, lat_deg: FloatLike, lon_deg: FloatLike, time: datetime
+    az_deg: FloatLike, el_deg: FloatLike, lat_deg: FloatLike, lon_deg: FloatLike, time: TimesLike
 ) -> tuple:
     """azel2radec using Astropy
     see azel2radec() for description
@@ -70,6 +70,9 @@ def azel2radec_astropy(
     from astropy.coordinates import ICRS, AltAz, EarthLocation, SkyCoord
     from astropy.time import Time
 
+    az_deg, el_deg, lat_deg, lon_deg, time = _match_observers(
+        az_deg, el_deg, lat_deg, lon_deg, time
+    )
     obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
 
     direc = AltAz(
@@ -78,7 +81,21 @@ def azel2radec_astropy(
 
     sky = SkyCoord(direc.transform_to(ICRS()))
 
-    return sky.ra.deg, sky.dec.deg
+    return unwrap_scalar(*_missing2nan(sky.ra.deg, sky.dec.deg))
+
+
+def _match_observers(lon, lat, lat0, lon0, time) -> tuple:
+    """For Astropy: if there is more than one observer or time, expand all to the same shape"""
+
+    lon, lat, lat0, lon0 = sequence2array(lon, lat, lat0, lon0)
+
+    time, lon, lat, lat0, lon0 = _match_times(time, lon, lat, lat0, lon0)
+    if getattr(lat0, "shape", ()) or getattr(lon0, "shape", ()):
+        from numpy import broadcast_arrays
+
+        lon, lat, lat0, lon0 = broadcast_arrays(lon, lat, lat0, lon0)
+
+    return lon, lat, lat0, lon0, time
 
 
 def radec2azel(
@@ -86,7 +103,7 @@ def radec2azel(
     dec_deg: FloatLike,
     lat_deg: FloatLike,
     lon_deg: FloatLike,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -104,8 +121,8 @@ def radec2azel(
               observer latitude [-90, 90]
     lon_deg : array-like float
               observer longitude [-180, 180] (degrees)
-    time : datetime.datetime or str
-           time of observation
+    time : datetime.datetime or str, or a list or array of these
+           time of observation. Use one time for all, or one time per direction or observer.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
 
@@ -131,7 +148,7 @@ def radec2azel_astropy(
     dec_deg: FloatLike,
     lat_deg: FloatLike,
     lon_deg: FloatLike,
-    time: datetime,
+    time: TimesLike,
 ) -> tuple:
     """
     rade2azel using Astropy
@@ -142,6 +159,9 @@ def radec2azel_astropy(
     from astropy.coordinates import AltAz, Angle, EarthLocation, SkyCoord
     from astropy.time import Time
 
+    ra_deg, dec_deg, lat_deg, lon_deg, time = _match_observers(
+        ra_deg, dec_deg, lat_deg, lon_deg, time
+    )
     obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
 
     points = SkyCoord(
@@ -150,4 +170,4 @@ def radec2azel_astropy(
 
     altaz = points.transform_to(AltAz(location=obs, obstime=Time(time)))
 
-    return altaz.az.degree, altaz.alt.degree
+    return unwrap_scalar(*_missing2nan(altaz.az.degree, altaz.alt.degree))
