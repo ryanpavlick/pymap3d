@@ -30,6 +30,10 @@ Check these before upgrading from 3.2.0.
 ### Added
 
 * ECI/ECEF position and velocity transforms: `eci2ecef_state()`, `ecef2eci_state()`.
+* TEME, the inertial frame of SGP4 output from two-line elements (TLE): `teme2ecef()`, `ecef2teme()`.
+* Arrays of times in the ECI and TEME functions, with one time per point: `eci2ecef()`, `ecef2eci()`,
+  `eci2ecef_state()`, `ecef2eci_state()`, `eci2geodetic()`, `geodetic2eci()`, `eci2aer()`, `aer2eci()`,
+  `teme2ecef()`, `ecef2teme()`. Lists, NumPy, pandas and xarray times are accepted.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Rotation matrices for local frames, such as `ecef2enu_matrix()`.

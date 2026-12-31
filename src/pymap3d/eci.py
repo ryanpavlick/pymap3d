@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-
 import sys
 
 try:
@@ -12,23 +11,26 @@ except ImportError:
     pass
 
 from ._astropy import have_astropy
+from ._typing import TimesLike
 from .earth_orientation import (
     eci_to_ecef_matrix,
     eci_to_ecef_matrix_rate,
     matvec3,
+    teme_to_ecef_matrix,
     transpose3,
     warn_eop_ignored,
 )
+from .timeconv import str2dt, times2array
 from .utils import match_shapes, unwrap_scalar
 
-__all__ = ["eci2ecef", "ecef2eci", "eci2ecef_state", "ecef2eci_state"]
+__all__ = ["eci2ecef", "ecef2eci", "eci2ecef_state", "ecef2eci_state", "teme2ecef", "ecef2teme"]
 
 
 def eci2ecef(
     x,
     y,
     z,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -50,8 +52,8 @@ def eci2ecef(
         ECI y-location [meters]
     z : array-like float
         ECI z-location [meters]
-    time : datetime.datetime
-        time of obsevation (UTC)
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all points, or one time per point.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
     delta_ut1 : float, optional
@@ -80,7 +82,7 @@ def eci2ecef(
     return unwrap_scalar(xe, ye, ze)
 
 
-def eci2ecef_astropy(x, y, z, t: datetime) -> tuple:
+def eci2ecef_astropy(x, y, z, t: TimesLike) -> tuple:
     """
     eci2ecef using Astropy
 
@@ -90,6 +92,7 @@ def eci2ecef_astropy(x, y, z, t: datetime) -> tuple:
     import astropy.units as u
     from astropy.coordinates import GCRS, ITRS, CartesianRepresentation
 
+    t, x, y, z = _match_times(t, x, y, z)
     gcrs = GCRS(CartesianRepresentation(x * u.m, y * u.m, z * u.m), obstime=t)
     itrs = gcrs.transform_to(ITRS(obstime=t))
 
@@ -97,14 +100,14 @@ def eci2ecef_astropy(x, y, z, t: datetime) -> tuple:
     y_ecef = itrs.y.value
     z_ecef = itrs.z.value
 
-    return x_ecef, y_ecef, z_ecef
+    return _missing2nan(x_ecef, y_ecef, z_ecef)
 
 
 def eci2ecef_numpy(
     x,
     y,
     z,
-    t: datetime,
+    t: TimesLike,
     *,
     delta_ut1: float = 0.0,
     xp: float = 0.0,
@@ -116,7 +119,8 @@ def eci2ecef_numpy(
     see eci2ecef() for description
     """
 
-    rotation = eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    utc, x, y, z = _match_utc(t, x, y, z)
+    rotation = eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
     return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
 
 
@@ -124,7 +128,7 @@ def ecef2eci(
     x,
     y,
     z,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -145,8 +149,8 @@ def ecef2eci(
         point y ECEF coordinate
     z : array-like float
         point z ECEF coordinate
-    time : datetime.datetime
-        time of observation
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all points, or one time per point.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
     delta_ut1 : float, optional
@@ -175,25 +179,26 @@ def ecef2eci(
     return unwrap_scalar(xe, ye, ze)
 
 
-def ecef2eci_astropy(x, y, z, t: datetime) -> tuple:
+def ecef2eci_astropy(x, y, z, t: TimesLike) -> tuple:
     """ecef2eci using Astropy
     see ecef2eci() for description
     """
     import astropy.units as u
     from astropy.coordinates import GCRS, ITRS, CartesianRepresentation, EarthLocation
 
+    t, x, y, z = _match_times(t, x, y, z)
     itrs = ITRS(CartesianRepresentation(x * u.m, y * u.m, z * u.m), obstime=t)
     gcrs = itrs.transform_to(GCRS(obstime=t))
     eci = EarthLocation(*gcrs.cartesian.xyz)
 
-    return eci.x.value, eci.y.value, eci.z.value
+    return _missing2nan(eci.x.value, eci.y.value, eci.z.value)
 
 
 def ecef2eci_numpy(
     x,
     y,
     z,
-    t: datetime,
+    t: TimesLike,
     *,
     delta_ut1: float = 0.0,
     xp: float = 0.0,
@@ -203,7 +208,8 @@ def ecef2eci_numpy(
     see ecef2eci() for description
     """
 
-    rotation = transpose3(eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp))
+    utc, x, y, z = _match_utc(t, x, y, z)
+    rotation = transpose3(eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp))
     return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
 
 
@@ -214,7 +220,7 @@ def eci2ecef_state(
     vx,
     vy,
     vz,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -226,6 +232,8 @@ def eci2ecef_state(
 
     Velocity transforms depend on both position and velocity because ECEF rotates
     with the Earth.
+
+    ``time`` is one UTC time for all points, or a list or array with one time per point.
     """
 
     if not force_non_astropy and have_astropy():
@@ -248,7 +256,7 @@ def eci2ecef_state(
     return unwrap_scalar(x, y, z, vx, vy, vz)
 
 
-def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
+def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: TimesLike) -> tuple:
     """eci2ecef_state using Astropy."""
 
     import astropy.units as u
@@ -256,6 +264,7 @@ def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
 
     # Astropy requires position and velocity of the same shape
     x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
 
     gcrs = GCRS(
         CartesianRepresentation(
@@ -270,7 +279,7 @@ def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     rep = itrs.cartesian
     diff = rep.differentials["s"]
 
-    return (
+    return _missing2nan(
         rep.x.to_value(u.m),
         rep.y.to_value(u.m),
         rep.z.to_value(u.m),
@@ -287,7 +296,7 @@ def eci2ecef_state_numpy(
     vx,
     vy,
     vz,
-    t: datetime,
+    t: TimesLike,
     *,
     delta_ut1: float = 0.0,
     xp: float = 0.0,
@@ -295,8 +304,9 @@ def eci2ecef_state_numpy(
 ) -> tuple:
     """eci2ecef_state using the internal pure-Python Earth orientation model."""
 
-    rotation = eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
-    rotation_rate = eci_to_ecef_matrix_rate(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    utc, x, y, z, vx, vy, vz = _match_utc(t, x, y, z, vx, vy, vz)
+    rotation = eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    rotation_rate = eci_to_ecef_matrix_rate(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
     return _apply_state_rotation(
             rotation,
             rotation_rate,
@@ -317,7 +327,7 @@ def ecef2eci_state(
     vx,
     vy,
     vz,
-    time: datetime,
+    time: TimesLike,
     force_non_astropy: bool = False,
     *,
     delta_ut1: float = 0.0,
@@ -329,6 +339,8 @@ def ecef2eci_state(
 
     Velocity transforms depend on both position and velocity because ECEF rotates
     with the Earth.
+
+    ``time`` is one UTC time for all points, or a list or array with one time per point.
     """
 
     if not force_non_astropy and have_astropy():
@@ -351,7 +363,7 @@ def ecef2eci_state(
     return unwrap_scalar(x, y, z, vx, vy, vz)
 
 
-def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
+def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: TimesLike) -> tuple:
     """ecef2eci_state using Astropy."""
 
     import astropy.units as u
@@ -359,6 +371,7 @@ def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
 
     # Astropy requires position and velocity of the same shape
     x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
 
     itrs = ITRS(
         CartesianRepresentation(
@@ -373,7 +386,7 @@ def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     rep = gcrs.cartesian
     diff = rep.differentials["s"]
 
-    return (
+    return _missing2nan(
         rep.x.to_value(u.m),
         rep.y.to_value(u.m),
         rep.z.to_value(u.m),
@@ -390,7 +403,7 @@ def ecef2eci_state_numpy(
     vx,
     vy,
     vz,
-    t: datetime,
+    t: TimesLike,
     *,
     delta_ut1: float = 0.0,
     xp: float = 0.0,
@@ -398,8 +411,9 @@ def ecef2eci_state_numpy(
 ) -> tuple:
     """ecef2eci_state using the internal pure-Python Earth orientation model."""
 
-    rotation = eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
-    rotation_rate = eci_to_ecef_matrix_rate(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    utc, x, y, z, vx, vy, vz = _match_utc(t, x, y, z, vx, vy, vz)
+    rotation = eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    rotation_rate = eci_to_ecef_matrix_rate(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
     return _apply_state_rotation(
             rotation,
             rotation_rate,
@@ -411,6 +425,168 @@ def ecef2eci_state_numpy(
             vz,
             inverse=True,
         )
+
+
+def teme2ecef(
+    x,
+    y,
+    z,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Point => Point  TEME => ECEF
+
+    TEME (true equator, mean equinox) is the inertial frame of SGP4 output, from two-line
+    elements (TLE). It is not the frame used by ``eci2ecef()``, which would be tens of
+    kilometers off for a satellite in low Earth orbit.
+
+    SGP4 software typically gives kilometers, which need to be converted to meters.
+
+    Parameters
+    ----------
+    x : array-like float
+        TEME x-location [meters]
+    y : array-like float
+        TEME y-location [meters]
+    z : array-like float
+        TEME z-location [meters]
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all points, or one time per point.
+    force_non_astropy : bool
+        if True, use the internal implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC in seconds for the pure-Python path. Defaults to ``0.0``.
+    xp : float, optional
+        Polar motion x coordinate in arcseconds for the pure-Python path.
+    yp : float, optional
+        Polar motion y coordinate in arcseconds for the pure-Python path.
+
+    Results
+    -------
+    x_ecef : array-like float
+        x ECEF coordinate
+    y_ecef : array-like float
+        y ECEF coordinate
+    z_ecef : array-like float
+        z ECEF coordinate
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        return unwrap_scalar(*_teme_astropy(x, y, z, time, inverse=False))
+
+    utc, x, y, z = _match_utc(time, x, y, z)
+    rotation = teme_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
+
+
+def ecef2teme(
+    x,
+    y,
+    z,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Point => Point  ECEF => TEME
+
+    TEME (true equator, mean equinox) is the inertial frame used by SGP4.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    time : datetime.datetime, or a list or array of these
+        time of observation (UTC). Use one time for all points, or one time per point.
+    force_non_astropy : bool
+        if True, use the internal implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC in seconds for the pure-Python path. Defaults to ``0.0``.
+    xp : float, optional
+        Polar motion x coordinate in arcseconds for the pure-Python path.
+    yp : float, optional
+        Polar motion y coordinate in arcseconds for the pure-Python path.
+
+    Results
+    -------
+    x_teme : array-like float
+        x TEME coordinate
+    y_teme : array-like float
+        y TEME coordinate
+    z_teme : array-like float
+        z TEME coordinate
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        return unwrap_scalar(*_teme_astropy(x, y, z, time, inverse=True))
+
+    utc, x, y, z = _match_utc(time, x, y, z)
+    rotation = teme_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return unwrap_scalar(*_apply_rotation(transpose3(rotation), x, y, z))
+
+
+def _teme_astropy(x, y, z, t: TimesLike, *, inverse: bool) -> tuple:
+    """TEME to ECEF using Astropy, or ECEF to TEME if inverse"""
+
+    import astropy.units as u
+    from astropy.coordinates import ITRS, TEME, CartesianRepresentation
+
+    source, target = (ITRS, TEME) if inverse else (TEME, ITRS)
+
+    t, x, y, z = _match_times(t, x, y, z)
+    point = source(CartesianRepresentation(x * u.m, y * u.m, z * u.m), obstime=t)
+    xyz = point.transform_to(target(obstime=t)).cartesian
+
+    return _missing2nan(xyz.x.to_value(u.m), xyz.y.to_value(u.m), xyz.z.to_value(u.m))
+
+
+def _match_times(time, *values) -> tuple:
+    """If there is more than one time, expand the times and values to the same shape"""
+
+    times = times2array(time)
+    if times is None:
+        return time, *values
+
+    times, *expanded = numpy.broadcast_arrays(times, *values)
+    if times.size == 0:
+        # Astropy doesn't accept an empty array of times, and any time will do
+        return datetime(2000, 1, 1), *expanded
+
+    return times, *expanded
+
+
+def _match_utc(time, *values) -> tuple:
+    """As _match_times(), with a single time converted to datetime"""
+
+    time, *matched = _match_times(time, *values)
+    if not getattr(time, "shape", ()):
+        return str2dt(time), *matched
+
+    missing = numpy.isnat(time)
+    if missing.any():
+        matched = [numpy.where(missing, numpy.nan, v) for v in matched]
+
+    return time, *matched
+
+
+def _missing2nan(*values) -> tuple:
+    """Astropy masks the results for missing times (NaT). Give NaN instead."""
+
+    return tuple(v.filled(numpy.nan) if hasattr(v, "unmasked") else v for v in values)
 
 
 def _same_shape(*values):

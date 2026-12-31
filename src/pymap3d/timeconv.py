@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from .earth_orientation import ensure_utc
+
+try:
+    import numpy
+except ImportError:
+    pass
+
 __all__ = ["str2dt"]
 
 
@@ -46,6 +53,43 @@ def str2dt(time):
         return str2dt(time.tolist())
 
     return time.astype(datetime)
+
+
+def times2array(time):
+    """
+    Convert a list, array, pandas or xarray of times to a UTC datetime64[us] array.
+    None is returned for a single time.
+    """
+
+    if isinstance(time, (datetime, str)):
+        return None
+
+    if isinstance(time, (list, tuple)):
+        try:
+            time = numpy.array(time, dtype=object)
+        except NameError:
+            raise ImportError("NumPy is required to use more than one time") from None
+    elif hasattr(time, "to_numpy"):
+        time = time.to_numpy()
+
+    if not getattr(time, "shape", ()) or not hasattr(time, "dtype"):
+        return None
+
+    if time.dtype.kind == "M":
+        return time.astype("datetime64[us]")
+
+    if time.dtype.kind not in "OU":
+        raise TypeError(f"expected times, but got an array of {time.dtype}")
+
+    utc = []
+    for t in time.flat:
+        if not isinstance(t, (datetime, str, numpy.datetime64)):
+            raise TypeError(f"expected a time, but got {t!r}")
+        t = str2dt(t)
+        # None is from NaT
+        utc.append(None if t is None else ensure_utc(t).replace(tzinfo=None))
+
+    return numpy.array(utc, dtype="datetime64[us]").reshape(time.shape)
 
 
 def _parse(time: str) -> datetime:

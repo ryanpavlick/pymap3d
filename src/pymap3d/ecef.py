@@ -11,10 +11,9 @@ try:
 except ImportError:
     pass
 
-from datetime import datetime
 from math import pi
 
-from ._typing import FloatArray, FloatLike, NDArray
+from ._typing import FloatArray, FloatLike, NDArray, TimesLike
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
@@ -467,7 +466,7 @@ def eci2geodetic(
     x: FloatLike,
     y: FloatLike,
     z: FloatLike,
-    t: datetime,
+    t: TimesLike,
     ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
@@ -488,8 +487,8 @@ def eci2geodetic(
         ECI y-location [meters]
     z : array-like float
         ECI z-location [meters]
-    t : datetime.datetime, float
-        UTC time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
     ell : Ellipsoid, optional
         planet ellipsoid model
     deg : bool, optional
@@ -522,7 +521,7 @@ def geodetic2eci(
     lat: FloatLike,
     lon: FloatLike,
     alt: FloatLike,
-    t: datetime,
+    t: TimesLike,
     ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
@@ -543,8 +542,8 @@ def geodetic2eci(
         geodetic longitude
     alt : array-like float
         altitude above ellipsoid  (meters)
-    t : datetime.datetime, float
-        UTC time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
     ell : Ellipsoid, optional
         planet ellipsoid model
     deg : bool, optional

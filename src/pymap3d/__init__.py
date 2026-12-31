@@ -282,7 +282,7 @@ __all__ = [
 
 from .aer import aer2eci, eci2aer
 from .azelradec import azel2radec, radec2azel
-from .eci import ecef2eci, ecef2eci_state, eci2ecef, eci2ecef_state
+from .eci import ecef2eci, ecef2eci_state, ecef2teme, eci2ecef, eci2ecef_state, teme2ecef
 
 __all__ += [
     "aer2eci",
@@ -291,4 +291,6 @@ __all__ += [
     "eci2ecef",
     "ecef2eci_state",
     "eci2ecef_state",
+    "teme2ecef",
+    "ecef2teme",
 ]

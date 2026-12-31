@@ -98,6 +98,36 @@ python -m pymap3d geodetic2ecef 40.0 -105.0 1600.0
 
 > -1266643.1360426995 -4727176.53876973 4079014.032375875
 
+### Satellite tracks
+
+The ECI and TEME functions accept one time for all points, or an array with one time per point.
+For example, the ground track of a satellite from its two-line elements (TLE), using the
+[sgp4](https://pypi.org/project/sgp4/) package and NumPy:
+
+```python
+import numpy as np
+import pymap3d as pm
+from sgp4.api import Satrec
+from sgp4.conveniences import jday_datetime
+from datetime import datetime, timedelta, timezone
+
+sat = Satrec.twoline2rv(
+    "1 25544U 98067A   19343.69339541  .00001764  00000-0  38792-4 0  9991",
+    "2 25544  51.6439 211.2001 0007417  17.6667  85.6398 15.50103472202482",
+)
+start = datetime(2019, 12, 9, 17, tzinfo=timezone.utc)
+times = [start + timedelta(minutes=m) for m in range(90)]
+
+jd, fr = np.array([jday_datetime(t) for t in times]).T.copy()
+error, r, v = sat.sgp4_array(jd, fr)
+
+# SGP4 output is TEME, in kilometers
+x, y, z = pm.teme2ecef(*(r.T * 1000), times)
+
+lat, lon, alt = pm.ecef2geodetic(x, y, z)
+az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
+```
+
 ## PyMap3D functions
 
 Functions include the
@@ -117,6 +147,7 @@ ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
 ecef2eci  eci2ecef eci2aer aer2eci geodetic2eci eci2geodetic
+teme2ecef ecef2teme
 enu2aer  enu2ecef   enu2geodetic
          enu2body  enu2body_matrix
          ecef2enu_matrix  enu2ecef_matrix
