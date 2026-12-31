@@ -7,6 +7,7 @@ from . import rcurve
 from ._typing import FloatLike
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import cos, degrees, log, radians, sin, sqrt
+from .utils import sequence2array
 from .vincenty import vdist
 
 __all__ = [
@@ -114,6 +115,8 @@ def euler(
     radius: float
         radius of sphere
     """
+    lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
+
     if not deg:
         lat1, lon1, lat2, lon2 = (
             degrees(lat1),

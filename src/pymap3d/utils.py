@@ -4,11 +4,61 @@ all assume radians"""
 
 from __future__ import annotations
 
+from functools import wraps
+from typing import Any, Callable, TypeVar, cast
+import warnings
+
 from ._typing import FloatLike
+
+try:
+    from numpy import asarray
+except ImportError:
+    pass
 
 from .mathfun import atan2, cos, hypot, sin
 
 __all__ = ["cart2pol", "pol2cart", "cart2sph", "sph2cart"]
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def sequence2array(*values) -> tuple:
+    """
+    Convert lists, tuples, pandas and xarray objects to NumPy arrays.
+    Other values are unchanged, and nothing is converted if NumPy isn't available.
+    """
+
+    try:
+        return tuple(
+            asarray(v) if isinstance(v, (list, tuple)) or hasattr(v, "to_numpy") else v
+            for v in values
+        )
+    except NameError:
+        return values
+
+
+def renamed_keywords(**renamed: str) -> Callable[[F], F]:
+    """Accept old keyword argument names (old="new") with a DeprecationWarning"""
+
+    def decorator(func: F) -> F:
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for old in renamed.keys() & kwargs.keys():
+                new = renamed[old]
+                if new in kwargs:
+                    raise TypeError(f"{func.__name__}() got both '{old}' and '{new}'")
+                warnings.warn(
+                    f"{func.__name__}() argument '{old}' was renamed to '{new}'",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
+                kwargs[new] = kwargs.pop(old)
+            return func(*args, **kwargs)
+
+        return cast(F, wrapper)
+
+    return decorator
 
 
 def cart2pol(x: FloatLike, y: FloatLike) -> tuple:

@@ -10,15 +10,12 @@ Check these before upgrading from 3.2.0.
 
 * `vreckon()` returns longitude in [-180, 180) degrees instead of [0, 360).
 * `vdist()` and `vreckon()` arguments are lowercase: `lat1`, `lon1`, `lat2`, `lon2`, `rng`, `azim`.
-  Calls that used `Lat1=` and similar keywords must be updated.
+  The old keywords, such as `Lat1=`, still work but give a `DeprecationWarning`.
 * `Ellipsoid` instances cannot be modified. Create a new `Ellipsoid` instead.
 * `Ellipsoid.from_name()` returns the same instance each time for a given model.
 * The radii of Mars, Jupiter and Io changed, so results for them change too.
   Io was in kilometers instead of meters.
-* `str2dt()` accepts only ISO 8601 strings, such as `2020-01-05T10:00:00`.
-  Free-form dates and lists of strings are no longer accepted.
-* `ecef2geodetic()`, `vreckon()`, `lookAtSpheroid()` and `rsphere.euler()` no longer accept lists.
-  Use NumPy arrays.
+* `str2dt()` returns an array of `datetime` for pandas times, instead of the pandas object.
 * `vdist()`, `vreckon()` and `geodetic2isometric()` return length-1 arrays for length-1 array input,
   instead of scalars. `lookAtSpheroid()` does so for longitude and range, but not latitude, and
   `ecef2geodetic()` now returns a scalar latitude.
@@ -54,6 +51,7 @@ Check these before upgrading from 3.2.0.
 * `lookAtSpheroid()`: uses the selected ellipsoid throughout.
 * `anglesep_meeus()` and `haversine()`: precision for very small angles.
 * `str2dt()`: `datetime64` values of any unit become `datetime`.
+* `str2dt()`: ISO 8601 strings no longer require python-dateutil.
 
 ### Performance
 

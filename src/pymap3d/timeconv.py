@@ -4,33 +4,62 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ._typing import DatetimeArray, DatetimeLike
-
 __all__ = ["str2dt"]
 
 
-def str2dt(time: DatetimeLike):
+def str2dt(time):
     """
     Converts times in string or list of strings to datetime(s)
+
+    ISO 8601 strings need no other packages. Other formats, such as "January 5, 2020",
+    require python-dateutil, which assumes the month is first for dates like 1/5/2020.
 
     Parameters
     ----------
 
-    time : str or datetime.datetime or numpy.datetime64
+    time : str or datetime.datetime or numpy.datetime64, or a list, array, pandas or xarray of these
 
     Results
     -------
 
-    t : datetime.datetime or numpy.datetime64
+    t : datetime.datetime, or list or array of datetime.datetime
     """
 
     if isinstance(time, datetime):
         return time
-    elif isinstance(time, str):
-        return datetime.fromisoformat(time)
+
+    if isinstance(time, str):
+        return _parse(time)
+
+    if isinstance(time, (list, tuple)):
+        return [str2dt(t) for t in time]
+
+    # pandas, xarray
+    if hasattr(time, "to_numpy"):
+        time = time.to_numpy()[()]  # 0-D array to scalar
 
     if time.dtype.kind == "M":
         # NumPy converts to datetime only from microseconds; nanoseconds would become int
-        time = time.astype("datetime64[us]")
+        return time.astype("datetime64[us]").astype(datetime)
+
+    if time.size > 0 and isinstance(time.flat[0], str):
+        return str2dt(time.tolist())
 
     return time.astype(datetime)
+
+
+def _parse(time: str) -> datetime:
+    """ISO 8601, falling back to python-dateutil for other formats"""
+
+    try:
+        return datetime.fromisoformat(time)
+    except ValueError:
+        try:
+            from dateutil.parser import parse
+        except ImportError:
+            raise ValueError(
+                f"{time!r} is not an ISO 8601 time. "
+                "To use other formats: pip install python-dateutil"
+            ) from None
+
+        return parse(time)

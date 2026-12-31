@@ -8,6 +8,7 @@ from .aer import aer2enu
 from .ecef import ecef2geodetic, enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import sqrt
+from .utils import sequence2array
 
 __all__ = ["lookAtSpheroid"]
 
@@ -56,6 +57,8 @@ def lookAtSpheroid(
 
     Algorithm based on https://medium.com/@stephenhartzell/satellite-line-of-sight-intersection-with-earth-d786b4a6a9b6 Stephen Hartzell
     """
+
+    lat0, lon0, h0, az, tilt = sequence2array(lat0, lon0, h0, az, tilt)
 
     ell = resolve_ellipsoid(ell)
 

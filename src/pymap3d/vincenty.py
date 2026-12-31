@@ -12,6 +12,7 @@ from copy import copy
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import isnan, linspace, degrees, radians, sign, sqrt, atan2, cos, sin, tan, asin, atan
 from math import pi, tau, nan
+from .utils import renamed_keywords, sequence2array
 
 try:
     from numpy import asarray, errstate
@@ -22,6 +23,7 @@ except ImportError:
 __all__ = ["vdist", "vreckon", "track2"]
 
 
+@renamed_keywords(Lat1="lat1", Lon1="lon1", Lat2="lat2", Lon2="lon2")
 def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True) -> tuple:
     """
     Using the reference ellipsoid, compute the distance between two points
@@ -93,6 +95,8 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
      11. Azimuths agree with the Mapping Toolbox, version 2.2 (R14SP3) to within about a hundred-thousandth of a degree, except when traversing to or from a pole, where the convention for this function is described in (10), and except in the cases noted above in (9).
      12. No warranties; use at your own risk.
     """
+
+    lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
 
     ell = resolve_ellipsoid(ell)
     # %% Supply WGS84 earth ellipsoid axis lengths in meters:
@@ -291,6 +295,7 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
     return dist_m, a12
 
 
+@renamed_keywords(Lat1="lat1", Lon1="lon1", Rng="rng", Azim="azim")
 def vreckon(
     lat1,
     lon1,
@@ -357,6 +362,8 @@ def vreckon(
     Added ellipsoid and vectorized whenever possible. Also, lon2 is always converted to the [-180 180] interval.
     Joaquim Luis
     """
+
+    lat1, lon1, rng, azim = sequence2array(lat1, lon1, rng, azim)
 
     try:
         if (rng < 0.0).any():

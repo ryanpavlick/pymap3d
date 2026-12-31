@@ -18,6 +18,7 @@ from ._typing import FloatArray, FloatLike, NDArray
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
+from .utils import sequence2array
 
 __all__ = [
     "geodetic2ecef",
@@ -126,6 +127,8 @@ def ecef2geodetic(
     """
 
     ell = resolve_ellipsoid(ell)
+
+    x, y, z = sequence2array(x, y, z)
 
     # integer arrays would overflow when squared. Multiplying keeps float32 as float32.
     x = 1.0 * x
