@@ -6,16 +6,16 @@ from __future__ import annotations
 
 import warnings
 
-import logging
 from copy import copy
 
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
+from .karney import geodesic_inverse
 from .mathfun import isnan, linspace, degrees, radians, sign, sqrt, atan2, cos, sin, tan, asin, atan
 from math import pi, tau, nan
 from .utils import renamed_keywords, sequence2array
 
 try:
-    from numpy import asarray, errstate
+    from numpy import asarray, broadcast_arrays, errstate, where
 except ImportError:
     pass
 
@@ -72,7 +72,7 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
      3. Azimuth implementation (including quadrant abiguity resolution) and code vectorization, Michael Kleder, Sep 2005.
      4. Vectorization is convergence sensitive; that is, quantities which have already converged to within tolerance are not recomputed during subsequent iterations (while other quantities are still converging).
      5. Vincenty describes his distance algorithm as precise to within 0.01 millimeters, subject to the ellipsoidal model.
-     6. For distance calculations, essentially antipodal points are treated as exactly antipodal, potentially reducing accuracy slightly.
+     6. Vincenty's method fails for nearly antipodal points, so Karney's method, as in geodesic_inverse(), is used within 1.8 degrees of antipodal for Earth.
      7. Distance failures for points exactly at the poles are eliminated by moving the points by 0.6 millimeters.
      8. The Vincenty distance algorithm was transcribed verbatim by Peter Cederholm, August 12, 2003. It was modified and translated to English by Michael Kleder. Mr. Cederholm's website is http://www.plan.aau.dk/~pce/
      9. Distances agree with the Mapping Toolbox, version 2.2 (R14SP3) with a max relative difference of about 5e-9, except when the two points are nearly antipodal, and except when one point is near the equator and the two longitudes are nearly 180 degrees apart. This function (vdist) is more accurate in such cases.
@@ -109,10 +109,6 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
         lon1 = radians(lon1)
         lat2 = radians(lat2)
         lon2 = radians(lon2)
-    else:
-        # latitudes are adjusted in-place near the poles: don't modify caller's arrays
-        lat1 = copy(lat1)
-        lat2 = copy(lat2)
 
     try:
         if (abs(lat1) > pi / 2).any() | (abs(lat2) > pi / 2).any():
@@ -120,6 +116,23 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
     except AttributeError:
         if abs(lat1) > pi / 2 or abs(lat2) > pi / 2:
             raise ValueError("Input latitudes must be in [-90, 90] degrees.")
+
+    # %% nearly antipodal points, where Vincenty's method is slow, inaccurate or fails
+    failed = sin(lat1) * sin(lat2) + cos(lat1) * cos(lat2) * cos(lon2 - lon1) < -cos(
+        min(3 * pi * abs(f), pi / 2)
+    )
+    original = [lat1, lon1, lat2, lon2]
+    if getattr(failed, "ndim", 0):
+        original = list(broadcast_arrays(*original))
+        # Vincenty's method is used for the other pairs, with arbitrary values for these
+        lat1, lon1, lat2, lon2 = (where(failed, 0.0, v) for v in original)
+    elif failed:
+        dist_m, az = _vdist_karney(original, ell)
+        return dist_m, degrees(az) if deg else az
+    else:
+        # these are adjusted in-place near the poles: don't modify caller's 0-D arrays
+        lat1, lat2 = copy(lat1), copy(lat2)
+
     # %% correct for errors at exact poles by adjusting 0.6 millimeters:
     try:
         i = abs(pi / 2 - abs(lat1)) < 1e-10
@@ -150,20 +163,11 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
     lamb = copy(L)  # NOTE: program will fail without copy!
     lambdaold = copy(lamb)
     itercount = 0
-    warninggiven = False
-    antipodal = None
-    antipodal_values: tuple = ()
     notdone = True
     while notdone:  # force at least one execution
         itercount += 1
         if itercount > 50:
-            if not warninggiven:
-                logging.warning("Essentially antipodal points--precision may be reduced slightly.")
-
-            if getattr(lamb, "ndim", 0):
-                lamb[abs(lamb - lambdaold) > 1e-12] = pi
-            else:
-                lamb = pi
+            failed = failed | (abs(lamb - lambdaold) > 1e-12)
             break
 
         lambdaold = copy(lamb)
@@ -211,48 +215,14 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
         lamb = L + (1 - C) * f * sin(alpha) * (
             sigma + C * sin(sigma) * (cos2sigmam + C * cos(sigma) * (-1 + 2.0 * cos2sigmam**2))
         )
-        # print(f'then, lambda(21752) = {lamb[21752],20})
-        # correct for convergence failure for essentially antipodal points
+        # Vincenty's method fails if this happens
+        failed = failed | (lamb > pi)
+
+        notdone = (abs(lamb - lambdaold) > 1e-12) & (failed == 0)
         try:
-            i = (lamb > pi).any()
+            notdone = notdone.any()
         except AttributeError:
-            i = lamb > pi
-
-        if i:
-            if not warninggiven:
-                logging.warning(
-                    "Essentially antipodal points encountered. Precision may be reduced slightly."
-                )
-            warninggiven = True
-            if getattr(lamb, "ndim", 0):
-                mask = lamb > pi
-                values = (alpha, sigma, cos2sigmam)
-                # Save the first fallback, even for pairs that reach it later.
-                if antipodal is None:
-                    antipodal = copy(mask)
-                    antipodal_values = tuple(copy(value) for value in values)
-                else:
-                    new = mask & ~antipodal
-                    for value, saved in zip(values, antipodal_values):
-                        saved[new] = value[new]
-                    antipodal |= mask
-            else:
-                lambdaold = pi
-                lamb = pi
-
-        if antipodal is not None:
-            lambdaold[antipodal] = pi
-            lamb[antipodal] = pi
-
-        try:
-            notdone = (abs(lamb - lambdaold) > 1e-12).any()
-        except AttributeError:
-            notdone = abs(lamb - lambdaold) > 1e-12
-
-    # Retain each antipodal pair's scalar fallback while other pairs converge.
-    if antipodal is not None:
-        for value, saved in zip((alpha, sigma, cos2sigmam), antipodal_values):
-            value[antipodal] = saved[antipodal]
+            pass
 
     u2 = cos(alpha) ** 2 * (a**2 - b**2) / b**2
     A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)))
@@ -289,10 +259,25 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
     a12 = atan2(numer, denom)
     a12 %= tau
 
+    if getattr(failed, "ndim", 0):
+        if failed.any():
+            dist_m[failed], a12[failed] = _vdist_karney([v[failed] for v in original], ell)
+    elif failed:
+        dist_m, a12 = _vdist_karney(original, ell)
+
     if deg:
         a12 = degrees(a12)
 
     return dist_m, a12
+
+
+def _vdist_karney(points, ell: Ellipsoid) -> tuple:
+    """Distance and azimuth in radians for nearly antipodal points, where Vincenty's method fails"""
+
+    lat1, lon1, lat2, lon2 = points
+    dist_m, az, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell, deg=False)
+
+    return dist_m, az % tau
 
 
 @renamed_keywords(Lat1="lat1", Lon1="lon1", Rng="rng", Azim="azim")

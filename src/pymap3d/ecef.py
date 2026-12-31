@@ -214,6 +214,11 @@ def ecef2geodetic(
         )
         # eqn. 13 alone leaves a latitude error that grows with altitude
         Beta[~ibad] -= _newton_step(Beta[~ibad], hxy[~ibad], z[~ibad])
+        deep = ~ibad & (r < ell.semiminor_axis / 2)
+        if deep.any():
+            # the first guess is less accurate far below the surface
+            for _ in range(2):
+                Beta[deep] -= _newton_step(Beta[deep], hxy[deep], z[deep])
         iz = ibad & isclose(z, 0)
         i1 = ibad & ~iz & (z > 0)
         i2 = ibad & ~iz & ~i1
@@ -238,6 +243,9 @@ def ecef2geodetic(
                     * sin(Beta)
                 ) / (ell.semimajor_axis * huE * 1 / cos(Beta) - E**2 * cos(Beta))
                 Beta -= _newton_step(Beta, hxy, z)
+                if r < ell.semiminor_axis / 2:
+                    for _ in range(2):
+                        Beta -= _newton_step(Beta, hxy, z)
         except (ArithmeticError, RuntimeWarning):
             if isclose(z, 0):
                 Beta = 0

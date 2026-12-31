@@ -175,8 +175,12 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
     if deg:
         geocentric_lat = radians(geocentric_lat)
 
-    r = rcurve.transverse(geocentric_lat, ell, deg=False)
-    geodetic_lat = atan(tan(geocentric_lat) / (1 - ell.eccentricity**2 * (r / (r + alt_m))))
+    # radius of curvature is for geodetic latitude, which is not known yet. Each iteration reduces
+    # the error at least a hundredfold for Earth. None is needed for alt_m = 0.
+    geodetic_lat = geocentric_lat
+    for _ in range(8):
+        r = rcurve.transverse(geodetic_lat, ell, deg=False)
+        geodetic_lat = atan(tan(geocentric_lat) / (1 - ell.eccentricity**2 * (r / (r + alt_m))))
 
     return degrees(geodetic_lat) if deg else geodetic_lat
 
@@ -477,6 +481,40 @@ def rectifying2geodetic(rectifying_lat: FloatLike, ell: Ellipsoid | None = None,
 
 
 # %% authalic
+# Coefficients of sin(2k * latitude): rows are k = 1..6, and columns are the powers k..6 of the
+# third flattening
+_GEODETIC2AUTHALIC = (
+    (-4 / 3, -4 / 45, 88 / 315, 538 / 4725, 20824 / 467775, -44732 / 2837835),
+    (34 / 45, 8 / 105, -2482 / 14175, -37192 / 467775, -12467764 / 212837625),
+    (-1532 / 2835, -898 / 14175, 54968 / 467775, 100320856 / 1915538625),
+    (6007 / 14175, 24496 / 467775, -5884124 / 70945875),
+    (-23356 / 66825, -839792 / 19348875),
+    (570284222 / 1915538625,),
+)
+
+_AUTHALIC2GEODETIC = (
+    (4 / 3, 4 / 45, -16 / 35, -2582 / 14175, 60136 / 467775, 28112932 / 212837625),
+    (46 / 45, 152 / 945, -11966 / 14175, -21016 / 51975, 251310128 / 638512875),
+    (3044 / 2835, 3802 / 14175, -94388 / 66825, -8797648 / 10945935),
+    (6059 / 4725, 41072 / 93555, -1472637812 / 638512875),
+    (768272 / 467775, 455935736 / 638512875),
+    (4210684958 / 1915538625,),
+)
+
+
+def _sine_series(lat, table, ell: Ellipsoid):
+    """Convert latitude (radians) with a series in the third flattening"""
+
+    n = ell.flattening / (2 - ell.flattening)
+
+    out = lat
+    for k, row in enumerate(table, start=1):
+        coefficient = sum(c * n ** (k + i) for i, c in enumerate(row))
+        out = out + coefficient * sin(2 * k * lat)
+
+    return out
+
+
 def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True):
     """
     converts from geodetic latitude to authalic latitude
@@ -499,9 +537,7 @@ def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     Notes
     -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    Series from C. F. F. Karney, "On auxiliary latitudes", Survey Review 56, 2024.
     """
 
     ell = resolve_ellipsoid(ell)
@@ -509,17 +545,7 @@ def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
-    e = ell.eccentricity
-    f1 = e**2 / 3 + 31 * e**4 / 180 + 59 * e**6 / 560
-    f2 = 17 * e**4 / 360 + 61 * e**6 / 1260
-    f3 = 383 * e**6 / 45360
-
-    authalic_lat = (
-        geodetic_lat
-        - f1 * sin(2 * geodetic_lat)
-        + f2 * sin(4 * geodetic_lat)
-        - f3 * sin(6 * geodetic_lat)
-    )
+    authalic_lat = _sine_series(geodetic_lat, _GEODETIC2AUTHALIC, ell)
 
     return degrees(authalic_lat) if deg else authalic_lat
 
@@ -546,9 +572,7 @@ def authalic2geodetic(authalic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     Notes
     -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    Series from C. F. F. Karney, "On auxiliary latitudes", Survey Review 56, 2024.
     """
 
     ell = resolve_ellipsoid(ell)
@@ -556,17 +580,7 @@ def authalic2geodetic(authalic_lat: FloatLike, ell: Ellipsoid | None = None, deg
     if deg:
         authalic_lat = radians(authalic_lat)
 
-    e = ell.eccentricity
-    f1 = e**2 / 3 + 31 * e**4 / 180 + 517 * e**6 / 5040
-    f2 = 23 * e**4 / 360 + 251 * e**6 / 3780
-    f3 = 761 * e**6 / 45360
-
-    geodetic_lat = (
-        authalic_lat
-        + f1 * sin(2 * authalic_lat)
-        + f2 * sin(4 * authalic_lat)
-        + f3 * sin(6 * authalic_lat)
-    )
+    geodetic_lat = _sine_series(authalic_lat, _AUTHALIC2GEODETIC, ell)
 
     return degrees(geodetic_lat) if deg else geodetic_lat
 

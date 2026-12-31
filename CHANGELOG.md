@@ -44,7 +44,9 @@ Check these before upgrading from 3.2.0.
 * Uncertainty: rotate a covariance matrix between ECEF, local and body axes with `rotate_covariance()`,
   and get the ENU covariance from azimuth, elevation and range errors with `aer2enu_covariance()`.
 * Karney's geodesic algorithms: `geodesic_inverse()`, `geodesic_direct()`, `geodesic_line()` and
-  `geodesic_area()` in `pymap3d.karney`.
+  `geodesic_area()` in `pymap3d.karney`. The first two accept arrays, and are more accurate and faster
+  than `vdist()` for large arrays.
+* Arrays of observers and times in `azel2radec()` and `radec2azel()`, with one of each per direction.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
 * `delta_ut1`, `xp` and `yp` Earth orientation parameters for the pure-Python ECI functions.
 * The ECI functions work without NumPy.
@@ -56,6 +58,13 @@ Check these before upgrading from 3.2.0.
 * `ecef2geodetic()`: latitude error that grew with altitude, tens of meters at GNSS altitude.
 * `ecef2geodetic()`: integer overflow that gave NaN for int32 input.
 * `vdist()`: identical or nearly antipodal pairs no longer affect other pairs in the same array.
+* `vdist()`: nearly antipodal points, which had errors up to 66 km in distance and 80 degrees in azimuth.
+  Karney's method is used for these. For opposite points on the equator, the path is now over a pole,
+  which is shorter, instead of along the equator. Nothing is logged for these points any more.
+* `geocentric2geodetic()`, `geodetic2authalic()`, `authalic2geodetic()` and `rsphere.eqavol()`: errors
+  of millimeters to centimeters, and more for flatter planets.
+* `ecef2geodetic()`: latitude error for points thousands of kilometers below the surface, about 1 cm for
+  Earth and about 100 meters for Uranus.
 * `ecef2geodetic()` and the functions that use it, and the pure-Python ECI functions, accept scalars
   mixed with arrays.
 * `loxodrome_direct()`: longitude error for azimuths very close to, but not exactly, due east or west,
