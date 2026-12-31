@@ -17,13 +17,23 @@ from .earth_orientation import (
     eci_to_ecef_matrix_rate,
     matvec3,
     teme_to_ecef_matrix,
+    teme_to_ecef_matrix_rate,
     transpose3,
     warn_eop_ignored,
 )
 from .timeconv import str2dt, times2array
 from .utils import match_shapes, unwrap_scalar
 
-__all__ = ["eci2ecef", "ecef2eci", "eci2ecef_state", "ecef2eci_state", "teme2ecef", "ecef2teme"]
+__all__ = [
+    "eci2ecef",
+    "ecef2eci",
+    "eci2ecef_state",
+    "ecef2eci_state",
+    "teme2ecef",
+    "ecef2teme",
+    "teme2ecef_state",
+    "ecef2teme_state",
+]
 
 
 def eci2ecef(
@@ -552,6 +562,101 @@ def _teme_astropy(x, y, z, t: TimesLike, *, inverse: bool) -> tuple:
     xyz = point.transform_to(target(obstime=t)).cartesian
 
     return _missing2nan(xyz.x.to_value(u.m), xyz.y.to_value(u.m), xyz.z.to_value(u.m))
+
+
+def teme2ecef_state(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform TEME position [meters] and velocity [meters/second] to ECEF.
+
+    TEME is the inertial frame of SGP4 output, which is typically in kilometers and
+    kilometers/second. ECEF velocity is relative to the rotating Earth.
+
+    The other parameters are as for ``teme2ecef()``. Returns x, y, z, vx, vy, vz.
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        return unwrap_scalar(*_teme_state_astropy(x, y, z, vx, vy, vz, time, inverse=False))
+
+    utc, x, y, z, vx, vy, vz = _match_utc(time, x, y, z, vx, vy, vz)
+    rotation = teme_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    rotation_rate = teme_to_ecef_matrix_rate(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return unwrap_scalar(
+        *_apply_state_rotation(rotation, rotation_rate, x, y, z, vx, vy, vz, inverse=False)
+    )
+
+
+def ecef2teme_state(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform ECEF position [meters] and velocity [meters/second] to TEME.
+
+    TEME is the inertial frame of SGP4 output, which is typically in kilometers and
+    kilometers/second. ECEF velocity is relative to the rotating Earth.
+
+    The other parameters are as for ``ecef2teme()``. Returns x, y, z, vx, vy, vz.
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        return unwrap_scalar(*_teme_state_astropy(x, y, z, vx, vy, vz, time, inverse=True))
+
+    utc, x, y, z, vx, vy, vz = _match_utc(time, x, y, z, vx, vy, vz)
+    rotation = teme_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    rotation_rate = teme_to_ecef_matrix_rate(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return unwrap_scalar(
+        *_apply_state_rotation(rotation, rotation_rate, x, y, z, vx, vy, vz, inverse=True)
+    )
+
+
+def _teme_state_astropy(x, y, z, vx, vy, vz, t: TimesLike, *, inverse: bool) -> tuple:
+    """Position and velocity from TEME to ECEF using Astropy, or ECEF to TEME if inverse"""
+
+    import astropy.units as u
+    from astropy.coordinates import ITRS, TEME, CartesianDifferential, CartesianRepresentation
+
+    source, target = (ITRS, TEME) if inverse else (TEME, ITRS)
+
+    # Astropy requires position and velocity of the same shape
+    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
+
+    velocity = CartesianDifferential(vx * u.m / u.s, vy * u.m / u.s, vz * u.m / u.s)
+    state = source(
+        CartesianRepresentation(x * u.m, y * u.m, z * u.m, differentials=velocity), obstime=t
+    )
+    xyz = state.transform_to(target(obstime=t)).cartesian
+    v = xyz.differentials["s"]
+
+    return _missing2nan(
+        *(c.to_value(u.m) for c in (xyz.x, xyz.y, xyz.z)),
+        *(c.to_value(u.m / u.s) for c in (v.d_x, v.d_y, v.d_z)),
+    )
 
 
 def _match_times(time, *values) -> tuple:

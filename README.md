@@ -126,6 +126,9 @@ x, y, z = pm.teme2ecef(*(r.T * 1000), times)
 
 lat, lon, alt = pm.ecef2geodetic(x, y, z)
 az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
+
+# with velocity, relative to the rotating Earth
+x, y, z, vx, vy, vz = pm.teme2ecef_state(*(r.T * 1000), *(v.T * 1000), times)
 ```
 
 ## PyMap3D functions
@@ -147,7 +150,7 @@ ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
 ecef2eci  eci2ecef eci2aer aer2eci geodetic2eci eci2geodetic
-teme2ecef ecef2teme
+teme2ecef ecef2teme teme2ecef_state ecef2teme_state
 enu2aer  enu2ecef   enu2geodetic
          enu2body  enu2body_matrix
          ecef2enu_matrix  enu2ecef_matrix

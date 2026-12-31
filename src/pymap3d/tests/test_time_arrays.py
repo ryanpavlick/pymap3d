@@ -22,7 +22,7 @@ TIMES = [
 ]
 
 POSITION = [pm.eci2ecef, pm.ecef2eci, pm.teme2ecef, pm.ecef2teme]
-STATE = [pm.eci2ecef_state, pm.ecef2eci_state]
+STATE = [pm.eci2ecef_state, pm.ecef2eci_state, pm.teme2ecef_state, pm.ecef2teme_state]
 
 
 @pytest.fixture(params=[True, False], ids=["python", "astropy"])
@@ -188,3 +188,42 @@ def test_teme_round_trip():
 
     assert out == approx(XYZ, abs=1e-6)
     assert all(isinstance(v, float) for v in out)
+
+
+def test_teme_state_vallado():
+    """As test_teme_vallado()"""
+    teme = (5094180.16210, 6127644.65950, 6380344.53270, -4746.131487, 785.818041, 5531.931288)
+    itrf = (-1033479.38300, 7901295.27540, 6380356.59580, -3225.636520, -2872.451450, 5531.924446)
+    time = datetime.datetime(2004, 4, 6, 7, 51, 28, 386009)
+    eop = {"delta_ut1": -0.439961, "xp": -0.140682, "yp": 0.333309}
+
+    out = pm.teme2ecef_state(*teme, time, True, **eop)
+    assert out[:3] == approx(itrf[:3], abs=0.05)
+    assert out[3:] == approx(itrf[3:], abs=1e-4)
+
+    out = pm.ecef2teme_state(*itrf, time, True, **eop)
+    assert out[:3] == approx(teme[:3], abs=0.05)
+    assert out[3:] == approx(teme[3:], abs=1e-4)
+
+
+def test_teme_state_astropy():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("astropy")
+
+    eop = {"delta_ut1": -0.0385, "xp": 0.0778, "yp": 0.2725}
+    times = np.datetime64("2019-01-04T00:00") + np.arange(0, 1440, 97) * np.timedelta64(1, "m")
+
+    for func in (pm.teme2ecef_state, pm.ecef2teme_state):
+        out = np.array(func(*XYZ, *VEL, times, True, **eop))
+        ref = np.array(func(*XYZ, *VEL, times))
+        assert out[:3] == approx(ref[:3], abs=0.5)
+        assert out[3:] == approx(ref[3:], abs=1e-3)
+
+
+def test_teme_state_stationary():
+    """a point fixed to the Earth moves only in TEME"""
+    state = (6378137.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    teme = pm.ecef2teme_state(*state, T0, True)
+
+    assert sum(v**2 for v in teme[3:]) ** 0.5 == approx(465.1, abs=0.1)
+    assert pm.teme2ecef_state(*teme, T0, True) == approx(state, abs=1e-6)

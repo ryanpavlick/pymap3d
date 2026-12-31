@@ -399,6 +399,28 @@ def teme_to_ecef_matrix(
     return matmul3(polar_motion_matrix(xp, yp), rotation_z(greenwich_mean_sidereal_time(jd_ut1)))
 
 
+def teme_to_ecef_matrix_rate(
+    time: datetime,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+):
+    """Time derivative of ``teme_to_ecef_matrix()``, per second"""
+
+    jd_ut1, _ = ut1_tt_juliandate(time, delta_ut1)
+
+    # derivative of greenwich_mean_sidereal_time(), whose other terms are negligible
+    rate = (876600 * 3600 + 8640184.812866) / (36525.0 * 86400.0) * tau / 86400.0
+
+    gmst = greenwich_mean_sidereal_time(jd_ut1)
+    c = rate * cos(gmst)
+    s = rate * sin(gmst)
+
+    return matmul3(
+        polar_motion_matrix(xp, yp), ((-s, c, 0.0), (-c, -s, 0.0), (0.0, 0.0, 0.0))
+    )
+
+
 def eci_to_ecef_matrix_rate(
     time: datetime,
     delta_ut1: float = 0.0,
