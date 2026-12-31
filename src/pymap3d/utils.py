@@ -38,6 +38,12 @@ def sequence2array(*values) -> tuple:
         return values
 
 
+def unwrap_scalar(*values) -> tuple:
+    """Convert 0-D arrays to scalars, keeping the shape of all other arrays"""
+
+    return tuple(v[()] if hasattr(v, "shape") else v for v in values)
+
+
 def renamed_keywords(**renamed: str) -> Callable[[F], F]:
     """Accept old keyword argument names (old="new") with a DeprecationWarning"""
 

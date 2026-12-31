@@ -19,6 +19,7 @@ from .earth_orientation import (
     transpose3,
     warn_eop_ignored,
 )
+from .utils import unwrap_scalar
 
 __all__ = ["eci2ecef", "ecef2eci", "eci2ecef_state", "ecef2eci_state"]
 
@@ -76,7 +77,7 @@ def eci2ecef(
     else:
         xe, ye, ze = eci2ecef_numpy(x, y, z, time, delta_ut1=delta_ut1, xp=xp, yp=yp)
 
-    return _squeeze_xyz(xe, ye, ze)
+    return unwrap_scalar(xe, ye, ze)
 
 
 def eci2ecef_astropy(x, y, z, t: datetime) -> tuple:
@@ -116,7 +117,7 @@ def eci2ecef_numpy(
     """
 
     rotation = eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp)
-    return _squeeze_xyz(*_apply_rotation(rotation, x, y, z))
+    return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
 
 
 def ecef2eci(
@@ -171,7 +172,7 @@ def ecef2eci(
     else:
         xe, ye, ze = ecef2eci_numpy(x, y, z, time, delta_ut1=delta_ut1, xp=xp, yp=yp)
 
-    return _squeeze_xyz(xe, ye, ze)
+    return unwrap_scalar(xe, ye, ze)
 
 
 def ecef2eci_astropy(x, y, z, t: datetime) -> tuple:
@@ -203,7 +204,7 @@ def ecef2eci_numpy(
     """
 
     rotation = transpose3(eci_to_ecef_matrix(t, delta_ut1=delta_ut1, xp=xp, yp=yp))
-    return _squeeze_xyz(*_apply_rotation(rotation, x, y, z))
+    return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
 
 
 def eci2ecef_state(
@@ -244,7 +245,7 @@ def eci2ecef_state(
             yp=yp,
         )
 
-    return _squeeze_state(x, y, z, vx, vy, vz)
+    return unwrap_scalar(x, y, z, vx, vy, vz)
 
 
 def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
@@ -344,7 +345,7 @@ def ecef2eci_state(
             yp=yp,
         )
 
-    return _squeeze_state(x, y, z, vx, vy, vz)
+    return unwrap_scalar(x, y, z, vx, vy, vz)
 
 
 def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
@@ -406,16 +407,23 @@ def ecef2eci_state_numpy(
         )
 
 
+def _same_shape(*values):
+    """Convert to float arrays of the same shape. Scalars may be mixed with length-1 arrays."""
+
+    arrays = [numpy.asarray(v, dtype=float) for v in values]
+    shapes = [v.shape for v in arrays]
+    assert len({shape or (1,) for shape in shapes}) == 1, f"shape mismatch: {shapes}"
+
+    return numpy.broadcast_arrays(*arrays)
+
+
 def _apply_rotation(rotation, x, y, z):
     """Apply a 3x3 rotation to scalar or NumPy coordinate inputs."""
 
     if "numpy" not in sys.modules:
         return matvec3(rotation, (x, y, z))
 
-    x, y, z = (numpy.atleast_1d(numpy.asarray(v, dtype=float)) for v in (x, y, z))
-    assert x.shape == y.shape == z.shape, (
-        f"shape mismatch: x: {x.shape}  y: {y.shape}  z: {z.shape}"
-    )
+    x, y, z = _same_shape(x, y, z)
 
     # matvec3 only adds and multiplies, so it applies elementwise to arrays
     return matvec3(rotation, (x, y, z))
@@ -440,12 +448,7 @@ def _apply_state_rotation(
             rotation, rotation_rate, x, y, z, vx, vy, vz, inverse=inverse
         )
 
-    x, y, z, vx, vy, vz = (
-        numpy.atleast_1d(numpy.asarray(v, dtype=float)) for v in (x, y, z, vx, vy, vz)
-    )
-    assert x.shape == y.shape == z.shape == vx.shape == vy.shape == vz.shape, (
-        "shape mismatch between position and velocity inputs"
-    )
+    x, y, z, vx, vy, vz = _same_shape(x, y, z, vx, vy, vz)
 
     # the 3x3 helpers only add and multiply, so they apply elementwise to arrays
     return _apply_state_rotation_scalar(
@@ -481,28 +484,3 @@ def _apply_state_rotation_scalar(
         velocity = tuple(rotated_velocity[i] + spin[i] for i in range(3))
 
     return *position, *velocity
-
-
-def _squeeze_xyz(x, y, z):
-    """Preserve scalar inputs while supporting array outputs."""
-
-    try:
-        return x.squeeze()[()], y.squeeze()[()], z.squeeze()[()]
-    except AttributeError:
-        return x, y, z
-
-
-def _squeeze_state(x, y, z, vx, vy, vz):
-    """Preserve scalar state inputs while supporting array outputs."""
-
-    try:
-        return (
-            x.squeeze()[()],
-            y.squeeze()[()],
-            z.squeeze()[()],
-            vx.squeeze()[()],
-            vy.squeeze()[()],
-            vz.squeeze()[()],
-        )
-    except AttributeError:
-        return x, y, z, vx, vy, vz

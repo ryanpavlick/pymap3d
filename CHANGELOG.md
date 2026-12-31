@@ -16,10 +16,10 @@ Check these before upgrading from 3.2.0.
 * The radii of Mars, Jupiter and Io changed, so results for them change too.
   Io was in kilometers instead of meters.
 * `str2dt()` returns an array of `datetime` for pandas times, instead of the pandas object.
-* `vdist()`, `vreckon()` and `geodetic2isometric()` return length-1 arrays for length-1 array input,
-  instead of scalars. `lookAtSpheroid()` does so for longitude and range, but not latitude, and
-  `ecef2geodetic()` now returns a scalar latitude.
-* `aer2enu()` no longer raises `ValueError` for a negative slant range.
+* Output arrays have the same shape as the input arrays. The ECI functions, `vdist()`, `vreckon()`,
+  `lookAtSpheroid()`, `loxodrome_inverse()`, `loxodrome_direct()` and `geodetic2isometric()`
+  returned scalars for length-1 arrays, and some also dropped length-1 dimensions of larger arrays.
+  Scalar input still gives scalar output.
 * Without Astropy, ECI, sidereal time, and azimuth/elevation to right ascension/declination results
   change, because the Earth orientation model is more accurate.
 * A `UserWarning` is given if `delta_ut1`, `xp` or `yp` are passed while Astropy is used, since

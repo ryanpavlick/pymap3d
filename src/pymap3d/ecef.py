@@ -18,7 +18,7 @@ from ._typing import FloatArray, FloatLike, NDArray
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
-from .utils import sequence2array
+from .utils import sequence2array, unwrap_scalar
 
 __all__ = [
     "geodetic2ecef",
@@ -225,9 +225,7 @@ def ecef2geodetic(
 
         lat, alt = _lat_alt_numpy(x, y, z, Beta)
 
-        lat = lat.squeeze()[()]
-
-        return lat, alt
+        return unwrap_scalar(lat, alt)
 
     def _beta_scalar(x: float, y: float, z: float) -> tuple:
         """using scalar math"""

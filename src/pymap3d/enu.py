@@ -87,7 +87,7 @@ def aer2enu(az: FloatLike, el: FloatLike, srange: FloatLike, deg: bool = True) -
     el : array-like float
         elevation angle above horizon, neglecting aberrations (degrees)
     srange : array-like float
-        slant range [meters]. expected to be non-negative.
+        slant range [meters]. ValueError is raised if negative.
     deg : bool, optional
         degrees input/output  (False: radians in/out)
 
@@ -104,6 +104,13 @@ def aer2enu(az: FloatLike, el: FloatLike, srange: FloatLike, deg: bool = True) -
     if deg:
         el = radians(el)
         az = radians(az)
+
+    if np is not None:
+        negative = (np.asarray(srange) < 0).any()
+    else:
+        negative = srange < 0
+    if negative:
+        raise ValueError("Slant range  [0, Infinity)")
 
     r = srange * cos(el)
 

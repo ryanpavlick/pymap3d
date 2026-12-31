@@ -23,7 +23,7 @@ from .latitude import (
     rectifying2geodetic,
 )
 from .mathfun import atan2, cos, degrees, radians, sign, sin, tan
-from .utils import cart2sph, sph2cart
+from .utils import cart2sph, sph2cart, unwrap_scalar
 
 __all__ = [
     "loxodrome_inverse",
@@ -176,10 +176,7 @@ def loxodrome_inverse(
     if deg:
         az12 = degrees(az12) % 360.0
 
-    try:
-        return dist.squeeze()[()], az12.squeeze()[()]
-    except AttributeError:
-        return dist, az12
+    return unwrap_scalar(dist, az12)
 
 
 def loxodrome_direct(
@@ -264,10 +261,7 @@ def loxodrome_direct(
     if deg:
         lat2, lon2 = degrees(lat2), degrees(lon2)
 
-    try:
-        return lat2.squeeze()[()], lon2.squeeze()[()]
-    except AttributeError:
-        return lat2, lon2
+    return unwrap_scalar(lat2, lon2)
 
 
 def departure(
