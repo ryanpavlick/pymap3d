@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 try:
-    from numpy import broadcast_arrays
+    from numpy import broadcast_arrays, where
 except ImportError:
     pass
 
@@ -22,7 +22,7 @@ from .latitude import (
     geodetic2rectifying,
     rectifying2geodetic,
 )
-from .mathfun import atan2, cos, degrees, radians, sign, sin, tan
+from .mathfun import atan2, cos, degrees, hypot, radians, sin, tan
 from .utils import cart2sph, match_shapes, sph2cart, unwrap_scalar
 
 __all__ = [
@@ -34,7 +34,7 @@ __all__ = [
     "meanm",
 ]
 
-COS_EPS = 1e-9
+SMALL_ARC = 100.0  # north-south distance (meters) below which isometric latitude is imprecise
 
 
 def meridian_dist(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True):
@@ -89,6 +89,21 @@ def meridian_arc(
     rlat2 = geodetic2rectifying(lat2, ell, deg=False)
 
     return rsphere.rectifying(ell) * abs(rlat2 - rlat1)
+
+
+def _mean_inverse_parallel(lat1, lat2, ell: Ellipsoid | None):
+    """
+    Mean of 1 / (radius of parallel) between nearby latitudes (radians), by Simpson's rule.
+
+    This is the change of longitude per meter of easting. Near due east or west, the ratio of
+    isometric latitude difference to meridian distance gives the same, but loses precision.
+    """
+
+    return (
+        1 / rcurve.parallel(lat1, ell, False)
+        + 4 / rcurve.parallel((lat1 + lat2) / 2, ell, False)
+        + 1 / rcurve.parallel(lat2, ell, False)
+    ) / 6
 
 
 def loxodrome_inverse(
@@ -160,18 +175,19 @@ def loxodrome_inverse(
 
     # compute azimuth
     az12 = atan2(dlon, disolat)
-    aux = abs(cos(az12))
 
     # compute distance along loxodromic curve
-    dist = meridian_arc(lat2, lat1, deg=False, ell=ell) / aux
-
-    # straight east or west
-    i = aux < COS_EPS
+    arc = meridian_arc(lat2, lat1, deg=False, ell=ell)
+    i = arc < SMALL_ARC
     try:
-        dist[i] = departure(lon2[i], lon1[i], lat1[i], ell, deg=False)  # type: ignore[index]
-    except (AttributeError, TypeError):
+        # avoid 0/0 where the value is replaced below
+        dist = arc / where(i, 1.0, abs(cos(az12)))
+        dist[i] = hypot(arc[i], dlon[i] / _mean_inverse_parallel(lat1[i], lat2[i], ell))  # type: ignore[index]
+    except (NameError, TypeError):
         if i:
-            dist = departure(lon2, lon1, lat1, ell, deg=False)
+            dist = hypot(arc, dlon / _mean_inverse_parallel(lat1, lat2, ell))
+        else:
+            dist = arc / abs(cos(az12))
 
     if deg:
         az12 = degrees(az12) % 360.0
@@ -244,17 +260,17 @@ def loxodrome_direct(
     # transform to geodetic latitude
 
     newiso = geodetic2isometric(lat2, ell, False)
-    iso = geodetic2isometric(lat1, ell, False)
+    # lat1 with the same rounding as lat2, which cancels in the difference
+    iso = geodetic2isometric(rectifying2geodetic(reclat, ell, False), ell, False)
 
-    # stability near singularities
-    i = abs(cos(a12)) < COS_EPS
     dlon = tan(a12) * (newiso - iso)
 
+    i = abs(rng * cosaz) < SMALL_ARC
     try:
-        dlon[i] = sign(pi - a12[i]) * rng[i] / rcurve.parallel(lat1[i], ell, False)  # type: ignore[index]
-    except (AttributeError, TypeError):
-        if i:  # straight east or west
-            dlon = sign(pi - a12) * rng / rcurve.parallel(lat1, ell, False)
+        dlon[i] = rng[i] * sin(a12[i]) * _mean_inverse_parallel(lat1[i], lat2[i], ell)  # type: ignore[index]
+    except TypeError:
+        if i:
+            dlon = rng * sin(a12) * _mean_inverse_parallel(lat1, lat2, ell)
 
     lon2 = lon1 + dlon
 

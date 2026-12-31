@@ -48,6 +48,11 @@ Check these before upgrading from 3.2.0.
 * `vdist()`: identical or nearly antipodal pairs no longer affect other pairs in the same array.
 * `ecef2geodetic()` and the functions that use it, and the pure-Python ECI functions, accept scalars
   mixed with arrays.
+* `loxodrome_direct()`: longitude error for azimuths very close to, but not exactly, due east or west,
+  up to hundreds of meters per 1000 km. `loxodrome_inverse()` had errors of centimeters.
+* `azel2radec()` and `radec2azel()` without Astropy: right ascension and declination are J2000, as with
+  Astropy, instead of the equinox of date. The difference was about 0.3 degrees in 2026.
+  Annual aberration, up to 21 arcseconds, is still neglected.
 * `meanm()`: wrong latitude when a scalar latitude was used with an array of longitudes.
 * `vdist()`, `vreckon()` and `enu2aer()` no longer modify input arrays.
 * `loxodrome_inverse()`: takes the shorter way around across the 180 degree meridian.
