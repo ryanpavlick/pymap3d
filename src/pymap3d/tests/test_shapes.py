@@ -1,6 +1,7 @@
 """Output arrays have the same shape as input arrays, and scalars give scalars"""
 
 from datetime import datetime
+from itertools import product
 
 import pytest
 from pytest import approx
@@ -65,3 +66,53 @@ def test_shape_eci(func, shape, force_non_astropy):
 def test_eci_shape_mismatch():
     with pytest.raises(AssertionError, match="shape mismatch"):
         pm.eci2ecef(np.ones(2), np.ones(3), np.ones(3), t0, force_non_astropy=True)
+
+
+def check_mixed(func, args):
+    """each combination of scalar and array arguments"""
+    for shape in [(1,), (3,), (2, 3)]:
+        ref = func(*(np.full(shape, a) for a in args))
+        for is_array in product([True, False], repeat=len(args)):
+            if not any(is_array):
+                continue
+            out = func(*(np.full(shape, a) if i else a for i, a in zip(is_array, args)))
+            for o, r in zip(out, ref):
+                assert np.broadcast_to(o, shape) == approx(r, rel=1e-9, abs=1e-6)
+
+
+@pytest.mark.parametrize("name", FUNCS)
+def test_mixed(name):
+    check_mixed(*FUNCS[name])
+
+
+@pytest.mark.parametrize("force_non_astropy", [True, False])
+@pytest.mark.parametrize("func", [pm.eci2ecef, pm.ecef2eci])
+def test_mixed_eci(func, force_non_astropy):
+    if not force_non_astropy:
+        pytest.importorskip("astropy")
+
+    check_mixed(lambda *a: func(*a, t0, force_non_astropy=force_non_astropy), xyz)
+
+
+@pytest.mark.parametrize("force_non_astropy", [True, False])
+@pytest.mark.parametrize("func", [pm.eci2ecef_state, pm.ecef2eci_state])
+def test_mixed_state(func, force_non_astropy):
+    if not force_non_astropy:
+        pytest.importorskip("astropy")
+
+    ref = func(*xyz, *obs, t0, force_non_astropy=force_non_astropy)
+    r = np.full(3, xyz[0])
+    v = np.full(3, obs[2])
+    for args in [(r, *xyz[1:], *obs), (*xyz, *obs[:2], v), (r, *xyz[1:], *obs[:2], v)]:
+        out = func(*args, t0, force_non_astropy=force_non_astropy)
+        for o, expected in zip(out, ref):
+            assert o == approx(np.full(3, expected), rel=1e-9, abs=1e-6)
+
+
+@pytest.mark.parametrize("lat,lon", [(10.0, [20.0, 30.0, 40.0]), ([10.0, 20.0, 30.0], 20.0)])
+def test_meanm_mixed(lat, lon):
+    ref = pymap3d.lox.meanm(np.broadcast_to(lat, 3), np.broadcast_to(lon, 3))
+    out = pymap3d.lox.meanm(
+        *(np.array(v) if isinstance(v, list) else v for v in (lat, lon))
+    )
+    assert out == approx(ref)

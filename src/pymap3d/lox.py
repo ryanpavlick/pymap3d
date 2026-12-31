@@ -23,7 +23,7 @@ from .latitude import (
     rectifying2geodetic,
 )
 from .mathfun import atan2, cos, degrees, radians, sign, sin, tan
-from .utils import cart2sph, sph2cart, unwrap_scalar
+from .utils import cart2sph, match_shapes, sph2cart, unwrap_scalar
 
 __all__ = [
     "loxodrome_inverse",
@@ -330,6 +330,9 @@ def meanm(lat: NDArray, lon: NDArray, ell: Ellipsoid | None = None, deg: bool = 
         lat, lon = radians(lat), radians(lon)
 
     lat = geodetic2authalic(lat, ell, deg=False)
+
+    # every point must be counted in each sum
+    lat, lon = match_shapes(lat, lon)
 
     x, y, z = sph2cart(lon, lat, 1.0)
     lonbar, latbar, _ = cart2sph(x.sum(), y.sum(), z.sum())

@@ -11,7 +11,7 @@ import warnings
 from ._typing import FloatLike
 
 try:
-    from numpy import asarray
+    from numpy import asarray, broadcast_arrays
 except ImportError:
     pass
 
@@ -36,6 +36,15 @@ def sequence2array(*values) -> tuple:
         )
     except NameError:
         return values
+
+
+def match_shapes(*values) -> tuple:
+    """Expand scalars to the shape of the arrays they are used with"""
+
+    if len({getattr(v, "shape", ()) for v in values}) == 1:
+        return values
+
+    return tuple(broadcast_arrays(*values))
 
 
 def unwrap_scalar(*values) -> tuple:

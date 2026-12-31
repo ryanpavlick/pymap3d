@@ -19,7 +19,7 @@ from .earth_orientation import (
     transpose3,
     warn_eop_ignored,
 )
-from .utils import unwrap_scalar
+from .utils import match_shapes, unwrap_scalar
 
 __all__ = ["eci2ecef", "ecef2eci", "eci2ecef_state", "ecef2eci_state"]
 
@@ -254,6 +254,9 @@ def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     import astropy.units as u
     from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
+    # Astropy requires position and velocity of the same shape
+    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+
     gcrs = GCRS(
         CartesianRepresentation(
             x * u.m,
@@ -354,6 +357,9 @@ def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: datetime) -> tuple:
     import astropy.units as u
     from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
+    # Astropy requires position and velocity of the same shape
+    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+
     itrs = ITRS(
         CartesianRepresentation(
             x * u.m,
@@ -408,11 +414,11 @@ def ecef2eci_state_numpy(
 
 
 def _same_shape(*values):
-    """Convert to float arrays of the same shape. Scalars may be mixed with length-1 arrays."""
+    """Convert to float arrays of the same shape. Scalars may be mixed with arrays."""
 
     arrays = [numpy.asarray(v, dtype=float) for v in values]
     shapes = [v.shape for v in arrays]
-    assert len({shape or (1,) for shape in shapes}) == 1, f"shape mismatch: {shapes}"
+    assert len({shape for shape in shapes if shape}) <= 1, f"shape mismatch: {shapes}"
 
     return numpy.broadcast_arrays(*arrays)
 
