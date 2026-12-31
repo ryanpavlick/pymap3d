@@ -129,6 +129,11 @@ az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
 
 # with velocity, relative to the rotating Earth
 x, y, z, vx, vy, vz = pm.teme2ecef_state(*(r.T * 1000), *(v.T * 1000), times)
+
+# whether the satellite is in sunlight, and the Sun is at least 6 degrees below the horizon
+sunlit = pm.is_sunlit(x, y, z, times)
+_, sun_el = pm.sun_azel(42.4, -71.5, times)
+visible = sunlit & (sun_el < -6) & (el > 10)
 ```
 
 ## PyMap3D functions
@@ -168,6 +173,7 @@ sez2aer  sez2ecef   sez2geodetic
 quaternion2ypr ypr2quaternion
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
+sun_position sun_azel is_sunlit
 lookAtSpheroid
 track2 departure meanm
 rcurve rsphere

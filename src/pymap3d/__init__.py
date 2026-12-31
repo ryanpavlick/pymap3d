@@ -295,6 +295,7 @@ from .eci import (
     teme2ecef,
     teme2ecef_state,
 )
+from .sun import is_sunlit, sun_azel, sun_position
 
 __all__ += [
     "aer2eci",
@@ -307,4 +308,7 @@ __all__ += [
     "ecef2teme",
     "teme2ecef_state",
     "ecef2teme_state",
+    "sun_position",
+    "sun_azel",
+    "is_sunlit",
 ]
