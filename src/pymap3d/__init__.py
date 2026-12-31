@@ -55,6 +55,7 @@ from .body import (
     sez2body,
     sez2body_matrix,
 )
+from .covariance import aer2enu_covariance, rotate_covariance
 from .dca import (
     enu2dca,
     dca2enu,
@@ -165,6 +166,8 @@ __all__ = [
     "aer2geodetic",
     "ecef2aer",
     "geodetic2aer",
+    "rotate_covariance",
+    "aer2enu_covariance",
     "quaternion2ypr",
     "ypr2quaternion",
     "body_matrix",

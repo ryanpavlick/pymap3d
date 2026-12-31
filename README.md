@@ -171,6 +171,7 @@ nwu2aer  nwu2ecef   nwu2geodetic
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
 quaternion2ypr ypr2quaternion
+rotate_covariance aer2enu_covariance
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
 sun_position sun_azel is_sunlit
@@ -336,6 +337,16 @@ import pymap3d as pm
 
 r_ecef_to_enu = pm.ecef2enu_matrix(lat0, lon0)
 r_enu_to_ecef = pm.enu2ecef_matrix(lat0, lon0)
+```
+
+### Uncertainty
+
+Rotate the 3x3 covariance of a position or velocity with any of the rotation matrices,
+or get it from the standard deviations of azimuth, elevation and slant range:
+
+```python
+cov_enu = pm.aer2enu_covariance(az, el, srange, sigma_az, sigma_el, sigma_range)
+cov_ecef = pm.rotate_covariance(cov_enu, pm.enu2ecef_matrix(lat0, lon0))
 ```
 
 ### Body Frame

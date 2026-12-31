@@ -41,6 +41,8 @@ Check these before upgrading from 3.2.0.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.
 * Rotation matrices for local frames, such as `ecef2enu_matrix()`.
+* Uncertainty: rotate a covariance matrix between ECEF, local and body axes with `rotate_covariance()`,
+  and get the ENU covariance from azimuth, elevation and range errors with `aer2enu_covariance()`.
 * Karney's geodesic algorithms: `geodesic_inverse()`, `geodesic_direct()`, `geodesic_line()` and
   `geodesic_area()` in `pymap3d.karney`.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
