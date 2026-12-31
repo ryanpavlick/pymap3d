@@ -12,10 +12,40 @@ from datetime import datetime
 
 from ._typing import FloatLike
 
-from .mathfun import asin, atan2, cos, degrees, radians, sin
+from .earth_orientation import (
+    julian_centuries,
+    juliandate,
+    matmul3,
+    matvec3,
+    nutation_matrix,
+    precession_matrix,
+    transpose3,
+    utc_to_tt,
+)
+from .mathfun import asin, atan2, cos, degrees, hypot, radians, sin
 from .sidereal import datetime2sidereal
+from .timeconv import str2dt
 
 __all__ = ["azel2radec", "radec2azel"]
+
+
+def _j2000_to_date_matrix(time):
+    """Rotation from mean equator and equinox of J2000 to true equator and equinox of date"""
+
+    if isinstance(time, (tuple, list)):
+        from numpy import moveaxis, array
+
+        return moveaxis(array([_j2000_to_date_matrix(t) for t in time]), 0, -1)
+
+    ttt = julian_centuries(juliandate(utc_to_tt(str2dt(time))))
+    return matmul3(nutation_matrix(ttt), precession_matrix(ttt))
+
+
+def _rotate_radec(matrix, ra, dec) -> tuple:
+    """Rotate right ascension, declination (radians)"""
+
+    x, y, z = matvec3(matrix, (cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)))
+    return atan2(y, x), atan2(z, hypot(x, y))
 
 
 def azel2radec(
@@ -49,9 +79,9 @@ def azel2radec(
     -------
 
     ra_deg : array-like float
-        right ascension to target [degrees]
+        J2000 right ascension to target [degrees]
     dec_deg : array-like float
-        declination of target [degrees]
+        J2000 declination of target [degrees]
 
     from D.Vallado Fundamentals of Astrodynamics and Applications
     p.258-259
@@ -74,8 +104,11 @@ def azel2radec(
 
     lst = datetime2sidereal(time, lon, force_non_astropy=True, delta_ut1=delta_ut1)  # lon, ra in RADIANS
 
+    # %% sidereal time refers to the equinox of date
+    ra, dec = _rotate_radec(transpose3(_j2000_to_date_matrix(time)), lst - lha, dec)
+
     """ by definition right ascension [0, 360) degrees """
-    return degrees(lst - lha) % 360, degrees(dec)
+    return degrees(ra) % 360, degrees(dec)
 
 
 def radec2azel(
@@ -94,9 +127,9 @@ def radec2azel(
     ----------
 
     ra_deg : array-like float
-        right ascension to target [degrees]
+        J2000 right ascension to target [degrees]
     dec_deg : array-like float
-        declination to target [degrees]
+        J2000 declination to target [degrees]
     lat_deg : array-like float
         observer WGS84 latitude [degrees]
     lon_deg : array-like float
@@ -123,6 +156,9 @@ def radec2azel(
     dec = radians(dec_deg)
     lat = radians(lat_deg)
     lon = radians(lon_deg)
+
+    # %% sidereal time refers to the equinox of date
+    ra, dec = _rotate_radec(_j2000_to_date_matrix(time), ra, dec)
 
     lst = datetime2sidereal(time, lon, force_non_astropy=True, delta_ut1=delta_ut1)  # RADIANS
     # %% Eq. 4-11 p. 267 LOCAL HOUR ANGLE

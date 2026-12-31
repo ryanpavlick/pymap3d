@@ -65,3 +65,26 @@ def test_astropy_warns_delta_ut1_ignored(func, args):
     pytest.importorskip("astropy")
     with pytest.warns(UserWarning, match="ignored when Astropy is used"):
         func(*args, lat, lon, t0, delta_ut1=0.5)
+
+
+@pytest.mark.parametrize("year", [1980, 2000, 2014, 2026])
+def test_fallback_matches_astropy(year):
+    """RA, Dec are J2000 with or without Astropy. Annual aberration is up to 21 arcseconds."""
+    pytest.importorskip("astropy")
+    t = datetime(year, 4, 6, 8)
+    tol = 30 / 3600
+
+    radec0 = pm.azel2radec(120.0, 40.0, 40.0, -105.0, t)
+    out = pm.azel2radec(120.0, 40.0, 40.0, -105.0, t, force_non_astropy=True)
+    assert (out[0] - radec0[0] + 180) % 360 - 180 == approx(0, abs=tol)
+    assert out[1] == approx(radec0[1], abs=tol)
+
+    ref = pm.radec2azel(*radec0, 40.0, -105.0, t)
+    out = pm.radec2azel(*radec0, 40.0, -105.0, t, force_non_astropy=True)
+    assert out == approx(ref, abs=2 * tol)
+
+
+def test_fallback_roundtrip():
+    t = datetime(2026, 1, 1)
+    sky = pv.azel2radec(120.0, 40.0, 40.0, -105.0, t)
+    assert pv.radec2azel(*sky, 40.0, -105.0, t) == approx((120.0, 40.0), abs=1e-9)
