@@ -162,6 +162,7 @@ nwu2aer  nwu2ecef   nwu2geodetic
          ecef2nwu_matrix  nwu2ecef_matrix
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
+quaternion2ypr ypr2quaternion
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
 lookAtSpheroid
@@ -347,6 +348,22 @@ import pymap3d as pm
 
 xb, yb, zb = pm.ned2body(n, e, d, yaw, pitch, roll)
 n, e, d = pm.body2ned(xb, yb, zb, yaw, pitch, roll)
+```
+
+Convert an attitude quaternion to yaw, pitch, roll for these functions:
+
+```python
+yaw, pitch, roll = pm.quaternion2ypr((w, x, y, z))
+w, x, y, z = pm.ypr2quaternion(yaw, pitch, roll)
+```
+
+By default, the scalar `w` is first, and the quaternion rotates vectors from the body axes above to NED.
+Use `scalar_first=False` for `(x, y, z, w)`, and `direction="ned2body"` for the inverse rotation.
+
+ROS uses other axes: ENU, with body `y` left and `z` up. For a ROS quaternion `x, y, z, w`:
+
+```python
+yaw, pitch, roll = pm.quaternion2ypr((w + z, x + y, x - y, w - z))
 ```
 
 The composed body transforms can use any of the supported local parent frames:

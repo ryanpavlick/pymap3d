@@ -112,6 +112,7 @@ from .nwu import (
     nwu2ecef_matrix,
     nwu2geodetic,
 )
+from .quaternion import quaternion2ypr, ypr2quaternion
 from .sez import (
     aer2sez,
     ecef2sez,
@@ -164,6 +165,8 @@ __all__ = [
     "aer2geodetic",
     "ecef2aer",
     "geodetic2aer",
+    "quaternion2ypr",
+    "ypr2quaternion",
     "body_matrix",
     "ned2body_matrix",
     "body2ned_matrix",

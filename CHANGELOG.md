@@ -36,6 +36,7 @@ Check these before upgrading from 3.2.0.
   `teme2ecef()`, `ecef2teme()`. Lists, NumPy, pandas and xarray times are accepted.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
+* Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.
 * Rotation matrices for local frames, such as `ecef2enu_matrix()`.
 * Karney's geodesic algorithms: `geodesic_inverse()`, `geodesic_direct()`, `geodesic_line()` and
   `geodesic_area()` in `pymap3d.karney`.
