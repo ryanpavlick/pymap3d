@@ -409,6 +409,12 @@ def teme_to_ecef_matrix_rate(
 
     jd_ut1, _ = ut1_tt_juliandate(time, delta_ut1)
 
+    return matmul3(polar_motion_matrix(xp, yp), _sidereal_rotation_rate(jd_ut1))
+
+
+def _sidereal_rotation_rate(jd_ut1):
+    """Time derivative of ``rotation_z(greenwich_mean_sidereal_time(jd_ut1))``, per second"""
+
     # derivative of greenwich_mean_sidereal_time(), whose other terms are negligible
     rate = (876600 * 3600 + 8640184.812866) / (36525.0 * 86400.0) * tau / 86400.0
 
@@ -416,8 +422,14 @@ def teme_to_ecef_matrix_rate(
     c = rate * cos(gmst)
     s = rate * sin(gmst)
 
+    return ((-s, c, 0.0), (-c, -s, 0.0), (0.0, 0.0, 0.0))
+
+
+def _j2000_to_mean_equinox_matrix(ttt):
+    """The slowly changing part of ``eci_to_ecef_matrix()``: all but mean sidereal time"""
+
     return matmul3(
-        polar_motion_matrix(xp, yp), ((-s, c, 0.0), (-c, -s, 0.0), (0.0, 0.0, 0.0))
+        rotation_z(equation_of_equinoxes(ttt)), matmul3(nutation_matrix(ttt), precession_matrix(ttt))
     )
 
 
@@ -426,19 +438,29 @@ def eci_to_ecef_matrix_rate(
     delta_ut1: float = 0.0,
     xp: float = 0.0,
     yp: float = 0.0,
-    dt_seconds: float = 0.5,
 ):
     """
-    Time derivative of the ECI->ECEF rotation matrix.
+    Time derivative of ``eci_to_ecef_matrix()``, per second
 
-    Uses a central difference over the same Earth-orientation model as
-    ``eci_to_ecef_matrix()``.
+    A difference over a short time isn't accurate, as Julian date is rounded to 40 microseconds.
+    So the derivative of Earth rotation is exact, and only precession and nutation, which change
+    slowly, use a difference: over two hours.
     """
 
-    dt = timedelta(seconds=dt_seconds)
-    if not isinstance(time, datetime):
-        dt = numpy.timedelta64(dt)
-    c_plus = eci_to_ecef_matrix(time + dt, delta_ut1=delta_ut1, xp=xp, yp=yp)
-    c_minus = eci_to_ecef_matrix(time - dt, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    jd_ut1, jd_tt = ut1_tt_juliandate(time, delta_ut1)
+    ttt = julian_centuries(jd_tt)
+    hour = 1.0 / (24.0 * 36525.0)
 
-    return matscale3(matsub3(c_plus, c_minus), 1.0 / (2.0 * dt_seconds))
+    slow = _j2000_to_mean_equinox_matrix(ttt)
+    slow_rate = matscale3(
+        matsub3(
+            _j2000_to_mean_equinox_matrix(ttt + hour), _j2000_to_mean_equinox_matrix(ttt - hour)
+        ),
+        1.0 / 7200.0,
+    )
+
+    spin = matmul3(_sidereal_rotation_rate(jd_ut1), slow)
+    drift = matmul3(rotation_z(greenwich_mean_sidereal_time(jd_ut1)), slow_rate)
+    rate = tuple(tuple(spin[i][j] + drift[i][j] for j in range(3)) for i in range(3))
+
+    return matmul3(polar_motion_matrix(xp, yp), rate)
