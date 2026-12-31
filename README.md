@@ -304,6 +304,15 @@ lat2, lon2 = pmv.vreckon(lat1, lon1, ground_range_m, azimuth_deg)
 dist_m, azimuth_deg = pmv.vdist(lat1, lon1, lat2, lon2)
 ```
 
+Karney's method is accurate to nanometers, for any two points, and also accepts arrays:
+
+```python
+import pymap3d.karney as pmk
+
+dist_m, azimuth1_deg, azimuth2_deg = pmk.geodesic_inverse(lat1, lon1, lat2, lon2)
+lat2, lon2, azimuth2_deg = pmk.geodesic_direct(lat1, lon1, azimuth1_deg, dist_m)
+```
+
 Additional functions:
 
 * loxodrome_inverse: rhumb line distance and azimuth between ellipsoid points (lat,lon)  akin to Matlab `distance('rh', ...)` and `azimuth('rh', ...)`

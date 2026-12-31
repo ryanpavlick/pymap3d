@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import math
 
+from ._typing import FloatLike
 from .ellipsoid import Ellipsoid, get_cached_geodesic
-from .mathfun import copysign, fmod, hypot, isnan, sqrt
+from .mathfun import copysign, degrees, fmod, hypot, isnan, radians, sqrt
+from .utils import sequence2array
 
 __all__ = ["geodesic_direct", "geodesic_inverse", "geodesic_line", "geodesic_area"]
 
@@ -27,9 +29,10 @@ _tiny = sqrt(2.2250738585072014e-308)
 _tol0 = 2.220446049250313e-16
 _tol1 = 200 * _tol0
 _tol2 = sqrt(_tol0)
+_tolb = _tol0 * _tol2
 _xthresh = 1000 * _tol2
 _maxit1 = 20
-_maxit2 = _maxit1 + 10 + 1
+_maxit2 = _maxit1 + 53 + 10
 
 _nC1 = 6
 _nC1p = 6
@@ -235,7 +238,7 @@ def _C1f(eps, c):
         m = (_nC1 - l) // 2
         c[l] = d * _polyval(m, _C1coeff, o, eps2) / _C1coeff[o + m + 1]
         o += m + 2
-        d *= eps
+        d = d * eps  # not in-place, as eps may be an array
 
 
 def _C1pf(eps, c):
@@ -246,7 +249,7 @@ def _C1pf(eps, c):
         m = (_nC1p - l) // 2
         c[l] = d * _polyval(m, _C1pcoeff, o, eps2) / _C1pcoeff[o + m + 1]
         o += m + 2
-        d *= eps
+        d = d * eps  # not in-place, as eps may be an array
 
 
 def _A2m1f(eps):
@@ -263,7 +266,7 @@ def _C2f(eps, c):
         m = (_nC2 - l) // 2
         c[l] = d * _polyval(m, _C2coeff, o, eps2) / _C2coeff[o + m + 1]
         o += m + 2
-        d *= eps
+        d = d * eps  # not in-place, as eps may be an array
 
 
 def _SinCosSeries(sinp, sinx, cosx, c, n):
@@ -385,7 +388,7 @@ class _Geodesic:
         mult = 1.0
         o = 0
         for l in range(1, _nC3):
-            mult *= eps
+            mult = mult * eps
             m = _nC3 - 1 - l
             c[l] = mult * _polyval(m, self._C3x, o, eps)
             o += m + 1
@@ -397,7 +400,7 @@ class _Geodesic:
             m = _nC4 - l - 1
             c[l] = mult * _polyval(m, self._C4x, o, eps)
             o += m + 1
-            mult *= eps
+            mult = mult * eps
 
     def _Lengths(self, eps, sig12, ssig1, csig1, dn1, ssig2, csig2, dn2,
                  cbet1, cbet2, outmask, C1a, C2a):
@@ -494,12 +497,12 @@ class _Geodesic:
                 lamscale = betscale / cbet1
                 y = (lam12 - math.pi) / lamscale
 
-            if y < -_tol1 and x > -1.0 - _xthresh:
+            if y > -_tol1 and x > -1.0 - _xthresh:
                 if self.f >= 0:
                     salp1 = min(1.0, -x)
                     calp1 = -sqrt(1.0 - salp1 ** 2)
                 else:
-                    calp1 = max(-1.0 if x > -_tol1 else -1.0, x)
+                    calp1 = max(0.0 if x > -_tol1 else -1.0, x)
                     salp1 = sqrt(1.0 - calp1 ** 2)
             else:
                 k = _Astroid(x, y)
@@ -534,7 +537,7 @@ class _Geodesic:
         salp2 = salp0 / cbet2 if cbet2 != cbet1 else salp1
         calp2 = (
             sqrt((calp1 * cbet1) ** 2 +
-                 ((cbet2 - cbet1) * (cbet1 + cbet2) if cbet2 != cbet1
+                 ((cbet2 - cbet1) * (cbet1 + cbet2) if cbet1 < -sbet1
                   else (sbet1 - sbet2) * (sbet1 + sbet2))) / cbet2
             if cbet2 != cbet1 or abs(sbet2) != -sbet1
             else abs(calp1))
@@ -614,6 +617,8 @@ class _Geodesic:
         if cbet1 < -sbet1:
             if cbet2 == cbet1:
                 sbet2 = sbet1 if sbet2 < 0 else -sbet1
+        elif abs(sbet2) == -sbet1:
+            cbet2 = cbet1
 
         dn1 = sqrt(1.0 + self._ep2 * sbet1 ** 2)
         dn2 = sqrt(1.0 + self._ep2 * sbet2 ** 2)
@@ -681,7 +686,7 @@ class _Geodesic:
                 M12 = M21 = 1.0
                 a12 = math.degrees(sig12)
             else:
-                tripb = False
+                tripb = tripn = False
                 salp1a = _tiny
                 calp1a = 1.0
                 salp1b = _tiny
@@ -695,7 +700,7 @@ class _Geodesic:
                         salp1, calp1, slam12, clam12,
                         numit < _maxit1, C1a, C2a, C3a)
 
-                    if tripb or not (abs(v) >= (8 if numit < _maxit1 else 1) * _tol0):
+                    if tripb or not (abs(v) >= (8 if tripn else 1) * _tol0):
                         break
 
                     if v > 0 and (numit < _maxit1 or calp1 / salp1 > calp1b / salp1b):
@@ -705,7 +710,7 @@ class _Geodesic:
                         salp1a = salp1
                         calp1a = calp1
 
-                    if numit < _maxit1 and dlam12 != 0:
+                    if numit < _maxit1 and dlam12 > 0 and abs(v) < math.pi * dlam12:
                         dalp1 = -v / dlam12
                         sdalp1 = math.sin(dalp1)
                         cdalp1 = math.cos(dalp1)
@@ -714,15 +719,17 @@ class _Geodesic:
                             calp1 = calp1 * cdalp1 - salp1 * sdalp1
                             salp1 = nsalp1
                             salp1, calp1 = _norm2(salp1, calp1)
-                            tripb = abs(v) <= 16 * _tol0
+                            tripn = abs(v) <= 16 * _tol0
                             continue
 
+                    tripn = False
                     salp1 = (salp1a + salp1b) / 2.0
                     calp1 = (calp1a + calp1b) / 2.0
                     salp1, calp1 = _norm2(salp1, calp1)
-                    tripb = False
-                    if abs(salp1a - salp1b) < _tol0 and abs(calp1a - calp1b) < _tol0:
-                        break
+                    tripb = (
+                        abs(salp1a - salp1) + (calp1a - calp1) < _tolb
+                        or abs(salp1 - salp1b) + (calp1 - calp1b) < _tolb
+                    )
 
                 s12x, m12x, _, M12, M21 = self._Lengths(
                     eps, sig12, ssig1, csig1, dn1, ssig2, csig2, dn2,
@@ -888,28 +895,46 @@ def _get_geodesic(ell: Ellipsoid | None) -> _Geodesic:
     return get_cached_geodesic(ell)
 
 
+def _is_array(*values) -> bool:
+    return any(getattr(v, "ndim", 0) for v in values)
+
+
+def _on_arrays(solver: str, ell: Ellipsoid | None, *values) -> tuple:
+    """Use a function of _karney_arrays, which needs 1-D arrays of the same size"""
+
+    from numpy import asarray, broadcast_arrays
+
+    from . import _karney_arrays
+
+    arrays = broadcast_arrays(*(asarray(v, dtype=float) for v in values))
+    out = getattr(_karney_arrays, solver)(_get_geodesic(ell), *(v.ravel() for v in arrays))
+
+    return tuple(v.reshape(arrays[0].shape) for v in out)
+
+
 # --- Public API ---
 
 
 def geodesic_inverse(
-    lat1: float, lon1: float, lat2: float, lon2: float,
+    lat1: FloatLike, lon1: FloatLike, lat2: FloatLike, lon2: FloatLike,
     ell: Ellipsoid | None = None, deg: bool = True,
 ) -> tuple:
     """
     Solve the inverse geodesic problem using Karney's algorithm.
 
     Given two points, find the distance and azimuths of the geodesic
-    connecting them.
+    connecting them. Arrays give one geodesic for each pair of points, and may be
+    mixed with scalars, such as for the distance from one point to many.
 
     Parameters
     ----------
-    lat1 : float
+    lat1 : array-like float
         Geodetic latitude of first point.
-    lon1 : float
+    lon1 : array-like float
         Geodetic longitude of first point.
-    lat2 : float
+    lat2 : array-like float
         Geodetic latitude of second point.
-    lon2 : float
+    lon2 : array-like float
         Geodetic longitude of second point.
     ell : Ellipsoid, optional
         Reference ellipsoid (default WGS84).
@@ -918,42 +943,45 @@ def geodesic_inverse(
 
     Returns
     -------
-    dist : float
+    dist : array-like float
         Geodesic distance in meters.
-    azi1 : float
+    azi1 : array-like float
         Forward azimuth at first point (clockwise from north).
-    azi2 : float
-        Back-azimuth at second point (clockwise from north).
+    azi2 : array-like float
+        Forward azimuth at second point (clockwise from north): the direction of travel
+        on arrival. The direction back to the first point is opposite.
     """
-    g = _get_geodesic(ell)
+    lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
     if not deg:
-        lat1, lon1 = math.degrees(lat1), math.degrees(lon1)
-        lat2, lon2 = math.degrees(lat2), math.degrees(lon2)
-    dist, azi1, azi2, _ = g._Inverse(lat1, lon1, lat2, lon2)
+        lat1, lon1, lat2, lon2 = degrees(lat1), degrees(lon1), degrees(lat2), degrees(lon2)
+    if _is_array(lat1, lon1, lat2, lon2):
+        dist, azi1, azi2 = _on_arrays("inverse", ell, lat1, lon1, lat2, lon2)
+    else:
+        dist, azi1, azi2, _ = _get_geodesic(ell)._Inverse(lat1, lon1, lat2, lon2)
     if not deg:
-        azi1, azi2 = math.radians(azi1), math.radians(azi2)
+        azi1, azi2 = radians(azi1), radians(azi2)
     return dist, azi1, azi2
 
 
 def geodesic_direct(
-    lat1: float, lon1: float, azi1: float, dist: float,
+    lat1: FloatLike, lon1: FloatLike, azi1: FloatLike, dist: FloatLike,
     ell: Ellipsoid | None = None, deg: bool = True,
 ) -> tuple:
     """
     Solve the direct geodesic problem using Karney's algorithm.
 
     Given a starting point, azimuth, and distance, find the endpoint
-    and back-azimuth.
+    and the azimuth there. Arrays may be mixed with scalars.
 
     Parameters
     ----------
-    lat1 : float
+    lat1 : array-like float
         Geodetic latitude of starting point.
-    lon1 : float
+    lon1 : array-like float
         Geodetic longitude of starting point.
-    azi1 : float
+    azi1 : array-like float
         Forward azimuth at starting point (clockwise from north).
-    dist : float
+    dist : array-like float
         Distance along geodesic in meters.
     ell : Ellipsoid, optional
         Reference ellipsoid (default WGS84).
@@ -962,20 +990,22 @@ def geodesic_direct(
 
     Returns
     -------
-    lat2 : float
+    lat2 : array-like float
         Geodetic latitude of endpoint.
-    lon2 : float
+    lon2 : array-like float
         Geodetic longitude of endpoint.
-    azi2 : float
-        Back-azimuth at endpoint (clockwise from north).
+    azi2 : array-like float
+        Forward azimuth at endpoint (clockwise from north): the direction of travel.
     """
-    g = _get_geodesic(ell)
+    lat1, lon1, azi1, dist = sequence2array(lat1, lon1, azi1, dist)
     if not deg:
-        lat1, lon1 = math.degrees(lat1), math.degrees(lon1)
-        azi1 = math.degrees(azi1)
-    lat2, lon2, azi2 = g._Direct(lat1, lon1, azi1, dist)
+        lat1, lon1, azi1 = degrees(lat1), degrees(lon1), degrees(azi1)
+    if _is_array(lat1, lon1, azi1, dist):
+        lat2, lon2, azi2 = _on_arrays("direct", ell, lat1, lon1, azi1, dist)
+    else:
+        lat2, lon2, azi2 = _get_geodesic(ell)._Direct(lat1, lon1, azi1, dist)
     if not deg:
-        lat2, lon2, azi2 = math.radians(lat2), math.radians(lon2), math.radians(azi2)
+        lat2, lon2, azi2 = radians(lat2), radians(lon2), radians(azi2)
     return lat2, lon2, azi2
 
 
