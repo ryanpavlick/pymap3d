@@ -32,6 +32,7 @@ format = ["black[jupyter]", "isort"]
 core = ["python-dateutil", "numpy >= 1.21.0"]
 full = ["astropy"]
 proj = ["pyproj"]
+docs = ["pdoc", "numpy"]
 
 [tool.black]
 line-length = 100

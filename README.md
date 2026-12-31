@@ -48,6 +48,16 @@ One can verify Python functionality after installation by:
 pytest pymap3d
 ```
 
+Build the API documentation for the installed version in the `site` directory by:
+
+```sh
+pip install -e .[docs]
+
+python scripts/build_docs.py
+```
+
+Changes in each version are in the [changelog](./CHANGELOG.md).
+
 ## Usage
 
 Where consistent with the definition of the functions, all arguments may
