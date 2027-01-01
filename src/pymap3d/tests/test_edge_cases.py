@@ -112,6 +112,26 @@ def test_enu2aer_keeps_type():
     assert isinstance(pm.geodetic2conformal(e), pd.Series)
 
 
+def test_vdist_mixed_radians():
+    np = pytest.importorskip("numpy")
+
+    lat = np.array([0.3, 0.4])
+    expected = pm.vincenty.vdist(np.array([0.1, 0.1]), 0.2, lat, 0.5, deg=False)
+    for a, b in ((0.1, lat), (0.1, [0.3, 0.4])):
+        np.testing.assert_allclose(pm.vincenty.vdist(a, 0.2, b, 0.5, deg=False), expected)
+    pm.vincenty.vdist(lat, 0.2, 0.1, 0.5, deg=False)
+    with pytest.raises(ValueError):
+        pm.vincenty.vdist(0.1, 0.2, np.array([0.3, 2]), 0.5, deg=False)
+
+
+def test_direct_shapes():
+    pytest.importorskip("numpy")
+
+    for func in (pm.vincenty.vreckon, pm.lox.loxodrome_direct):
+        lat, lon = func(10, [20, 30], 1e5, 50)
+        assert lat.shape == lon.shape == (2,)
+
+
 def test_loxodrome_unit_ellipsoid():
     earth = pm.Ellipsoid.from_name("wgs84")
     a = earth.semimajor_axis
@@ -168,6 +188,15 @@ def test_radian_lists():
         args = [[0.1 * i + 0.1, 0.15 * i + 0.2] for i in range(n)]
         expected = func(*(np.array(v) for v in args), deg=False)
         np.testing.assert_array_equal(func(*args, deg=False), expected)
+
+
+def test_geodesic_inverse_rounding():
+    args = (-60.053064347668, 0, -60.05306434766799, 1e-9)
+    assert pm.karney.geodesic_inverse(*args)[0] == approx(5.57e-5, rel=1e-2)
+
+    np = pytest.importorskip("numpy")
+    dist = pm.karney.geodesic_inverse(*(np.array([v, v]) for v in args))[0]
+    assert dist == approx(5.57e-5, rel=1e-2)
 
 
 def test_nvector_precision():

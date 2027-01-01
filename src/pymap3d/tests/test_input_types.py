@@ -1,5 +1,7 @@
 """Inputs accepted by version 3.2.0 beyond scalars and NumPy arrays"""
 
+from math import radians
+import warnings
 
 import pytest
 from pytest import approx
@@ -7,10 +9,13 @@ from pytest import approx
 import pymap3d as pm
 import pymap3d.los
 import pymap3d.rsphere
+import pymap3d.vincenty as vincenty
 from pymap3d import dca, latitude, nvector, nwu, sez
 
 FUNCS = [
     (pm.ecef2geodetic, (7e6, 1e6, 1e6)),
+    (vincenty.vdist, (0.1, 0.2, 0.3, 0.4)),
+    (vincenty.vreckon, (0.1, 0.2, 3e3, 0.4)),
     (pymap3d.rsphere.euler, (0.1, 0.2, 0.3, 0.4)),
 ]
 
@@ -33,6 +38,25 @@ def test_sequences(func, args, kind, deg):
     ref = func(*map(np.array, values), deg=deg)
 
     assert np.asarray(out) == approx(np.asarray(ref))
+
+
+def test_vdist_vreckon_old_keywords():
+    with pytest.warns(DeprecationWarning, match="'Lat1' was renamed to 'lat1'"):
+        out = vincenty.vdist(Lat1=1.0, Lon1=2.0, Lat2=3.0, Lon2=4.0)
+    assert out == vincenty.vdist(1.0, 2.0, 3.0, 4.0)
+
+    with pytest.warns(DeprecationWarning, match="'Rng' was renamed to 'rng'"):
+        out = vincenty.vreckon(1.0, 2.0, Rng=3e3, Azim=radians(4), deg=True)
+    assert out == vincenty.vreckon(1.0, 2.0, 3e3, radians(4))
+
+    with pytest.raises(TypeError, match="both 'Lat1' and 'lat1'"):
+        vincenty.vdist(lat1=1.0, Lat1=1.0, lon1=2.0, lat2=3.0, lon2=4.0)
+
+
+def test_new_keywords_do_not_warn():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        vincenty.vdist(lat1=1.0, lon1=2.0, lat2=3.0, lon2=4.0)
 
 
 @pytest.mark.parametrize(

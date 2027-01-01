@@ -4,7 +4,9 @@ all assume radians"""
 
 from __future__ import annotations
 
-from typing import Any, Callable, TypeVar
+from functools import wraps
+from typing import Any, Callable, TypeVar, cast
+import warnings
 
 from ._typing import FloatLike
 
@@ -58,6 +60,29 @@ def unwrap_scalar(*values) -> tuple:
     """Convert 0-D arrays to scalars, keeping the shape of all other arrays"""
 
     return tuple(v[()] if hasattr(v, "shape") else v for v in values)
+
+
+def renamed_keywords(**renamed: str) -> Callable[[F], F]:
+    """Accept old keyword argument names (old="new") with a DeprecationWarning"""
+
+    def decorator(func: F) -> F:
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for old in renamed.keys() & kwargs.keys():
+                new = renamed[old]
+                if new in kwargs:
+                    raise TypeError(f"{func.__name__}() got both '{old}' and '{new}'")
+                warnings.warn(
+                    f"{func.__name__}() argument '{old}' was renamed to '{new}'",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
+                kwargs[new] = kwargs.pop(old)
+            return func(*args, **kwargs)
+
+        return cast(F, wrapper)
+
+    return decorator
 
 
 def cart2pol(x: FloatLike, y: FloatLike) -> tuple:
