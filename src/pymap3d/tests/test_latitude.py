@@ -108,6 +108,16 @@ def test_numpy_geodetic_conformal():
     assert pm.conformal2geodetic([44.80768406, 0]) == approx([45, 0])
 
 
+def test_conformal_array_with_poles():
+    """90 degrees in an array made the result a single 90"""
+    np = pytest.importorskip("numpy")
+    lat = np.array([[-90.0, -45.0, 0.0], [30.0, 45.0, 90.0]])
+    conformal = pm.geodetic2conformal(lat)
+    assert conformal.shape == lat.shape
+    assert conformal == approx(np.array([[-90, -44.80768406, 0], [29.83368204, 44.80768406, 90]]))
+    assert pm.conformal2geodetic(conformal) == approx(lat)
+
+
 @pytest.mark.parametrize(
     "geodetic_lat,rectifying_lat",
     [(0, 0), (90, 90), (-90, -90), (45, 44.855682), (-45, -44.855682)],

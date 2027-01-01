@@ -7,6 +7,9 @@ import pytest
 from pytest import approx
 
 import pymap3d as pm
+import pymap3d.los
+import pymap3d.lox
+import pymap3d.vincenty
 
 np = pytest.importorskip("numpy")
 
@@ -18,6 +21,11 @@ FUNCS = {
     "ecef2geodetic": (pm.ecef2geodetic, xyz),
     "enu2geodetic": (lambda a, b, c: pm.enu2geodetic(a, b, c, *obs), (1e3, 2e3, 3e3)),
     "aer2geodetic": (lambda a, b, c: pm.aer2geodetic(a, b, c, *obs), (1.0, 2.0, 3e3)),
+    "loxodrome_inverse": (pymap3d.lox.loxodrome_inverse, (1.0, 2.0, 3.0, 4.0)),
+    "loxodrome_inverse_east": (pymap3d.lox.loxodrome_inverse, (1.0, 2.0, 1.0, 4.0)),
+    "loxodrome_direct": (pymap3d.lox.loxodrome_direct, (1.0, 2.0, 3e3, 4.0)),
+    "loxodrome_direct_east": (pymap3d.lox.loxodrome_direct, (1.0, 2.0, 3e3, 90.0)),
+    "geodetic2isometric": (lambda a: (pm.geodetic2isometric(a),), (45.0,)),
 }
 
 
@@ -57,3 +65,12 @@ def check_mixed(func, args):
 @pytest.mark.parametrize("name", FUNCS)
 def test_mixed(name):
     check_mixed(*FUNCS[name])
+
+
+@pytest.mark.parametrize("lat,lon", [(10.0, [20.0, 30.0, 40.0]), ([10.0, 20.0, 30.0], 20.0)])
+def test_meanm_mixed(lat, lon):
+    ref = pymap3d.lox.meanm(np.broadcast_to(lat, 3), np.broadcast_to(lon, 3))
+    out = pymap3d.lox.meanm(
+        *(np.array(v) if isinstance(v, list) else v for v in (lat, lon))
+    )
+    assert out == approx(ref)

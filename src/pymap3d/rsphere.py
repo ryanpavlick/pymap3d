@@ -7,6 +7,7 @@ from . import rcurve
 from ._typing import FloatLike
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import cos, degrees, log, radians, sin, sqrt
+from .utils import sequence2array
 from .vincenty import vdist
 
 __all__ = [
@@ -21,7 +22,8 @@ __all__ = [
 
 
 def eqavol(ell: Ellipsoid | None = None) -> float:
-    """computes the radius of the sphere with equal volume as the ellipsoid
+    """
+    computes the radius of the sphere with equal volume as the ellipsoid
 
     Parameters
     ----------
@@ -32,13 +34,15 @@ def eqavol(ell: Ellipsoid | None = None) -> float:
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Earth radius. Wikipedia. https://en.wikipedia.org/wiki/Earth_radius#Volumetric_radius
     """
 
     ell = resolve_ellipsoid(ell)
 
-    f = ell.flattening
-
-    return ell.semimajor_axis * (1 - f / 3 - f**2 / 9)
+    return (ell.semimajor_axis**2 * ell.semiminor_axis) ** (1 / 3)
 
 
 def authalic(ell: Ellipsoid | None = None) -> float:
@@ -95,8 +99,13 @@ def euler(
     ell: Ellipsoid | None = None,
     deg: bool = True,
 ):
-    """computes the Euler radii of curvature at the midpoint of the
+    """
+    computes the Euler radii of curvature at the midpoint of the
      great circle arc defined by the endpoints (lat1,lon1) and (lat2,lon2)
+
+    This is one radius to represent the arc. It uses the mean of the two latitudes,
+    and the azimuth at the first point.
+    For the radius of curvature at a latitude and azimuth, see rcurve.directional()
 
     Parameters
     ----------
@@ -113,7 +122,14 @@ def euler(
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Euler's theorem (differential geometry). Wikipedia.
+      https://en.wikipedia.org/wiki/Euler%27s_theorem_%28differential_geometry%29
     """
+    lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
+
     if not deg:
         lat1, lon1, lat2, lon2 = (
             degrees(lat1),

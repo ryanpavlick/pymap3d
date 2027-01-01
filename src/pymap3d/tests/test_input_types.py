@@ -11,6 +11,7 @@ from pymap3d import dca, latitude, nvector, nwu, sez
 
 FUNCS = [
     (pm.ecef2geodetic, (7e6, 1e6, 1e6)),
+    (pymap3d.rsphere.euler, (0.1, 0.2, 0.3, 0.4)),
 ]
 
 
@@ -54,6 +55,7 @@ def test_sequences(func, args, kind, deg):
         (dca.dca2ned, 4),
         (dca.ned2dca, 4),
         (dca.dca2aer, 4),
+        (latitude.geoc2geod, 2),
         (nvector.nvector_distance, 6),
         (nvector.nvector_cross_track_distance, 9),
     ],
