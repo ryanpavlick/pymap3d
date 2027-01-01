@@ -130,8 +130,9 @@ def haversine(theta: FloatLike):
     htheta : array-like float
         haversine of `theta`
 
-    https://en.wikipedia.org/wiki/Haversine
-    Meeus p. 111
+    References
+    ----------
+    * Meeus, J. (1991). Astronomical Algorithms. Willmann-Bell, p. 111.
     """
     # Avoid cancellation when cos(theta) rounds to one.
     return sin(multiply(theta, 0.5)) ** 2

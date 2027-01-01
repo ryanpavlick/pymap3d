@@ -1040,6 +1040,11 @@ def geodesic_line(
         Latitudes of intermediate points.
     lons : list of float
         Longitudes of intermediate points.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
     dist, azi, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell, deg=deg)
     lats = []

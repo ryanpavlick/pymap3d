@@ -498,7 +498,8 @@ def track2(
     deg: bool = True,
 ) -> tuple:
     """
-    computes great circle tracks starting at the point lat1, lon1 and ending at lat2, lon2.
+    Points along the geodesic (shortest path) between two points, like Matlab track2()
+
     track2() REQUIRES NumPy.
 
     Parameters
@@ -527,7 +528,14 @@ def track2(
     lons : list of float
         longitudes of points along track
 
-    Based on code posted to the GMT mailing list in Dec 1999 by Jim Levens and by Jeff Whitaker <jeffrey.s.whitaker@noaa.gov>
+    Based on code posted to the GMT mailing list in Dec 1999 by Jim Levens and by Jeff Whitaker
+    <jeffrey.s.whitaker@noaa.gov>
+
+    References
+    ----------
+    * Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with
+      application of nested equations. Survey Review 23(176), 88-93.
+      https://doi.org/10.1179/sre.1975.23.176.88
     """
 
     if npts < 2:

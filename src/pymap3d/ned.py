@@ -288,7 +288,9 @@ def ecef2nedv(
     x: FloatLike, y: FloatLike, z: FloatLike, lat0: FloatLike, lon0: FloatLike, deg: bool = True
 ) -> tuple:
     """
-    for VECTOR between two points
+    Rotate a vector, such as a velocity, from ECEF to NED
+
+    Unlike ``ecef2ned()``, the position of the observer isn't subtracted.
 
     Parameters
     ----------
@@ -307,9 +309,6 @@ def ecef2nedv(
 
     Results
     -------
-
-    (Vector)
-
     n : array-like float
         North NED coordinate (meters)
     e : array-like float
@@ -359,7 +358,27 @@ def ned2ecefv(
 
 def ecef2ned_matrix(lat0, lon0, deg: bool = True):
     """
-    Rotation matrix that maps ECEF vectors into NED coordinates.
+    Rotation matrix that maps ECEF vectors into NED (north, east, down)
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     return _ecef2ned_rotation(lat0, lon0, deg=deg)
@@ -367,7 +386,27 @@ def ecef2ned_matrix(lat0, lon0, deg: bool = True):
 
 def ned2ecef_matrix(lat0, lon0, deg: bool = True):
     """
-    Rotation matrix that maps NED vectors into ECEF coordinates.
+    Rotation matrix that maps NED (north, east, down) vectors into ECEF
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     return _ned2ecef_rotation(lat0, lon0, deg=deg)

@@ -48,6 +48,19 @@ One can verify Python functionality after installation by:
 pytest pymap3d
 ```
 
+Build the API documentation for the installed version in the `site` directory by:
+
+```sh
+pip install -e .[docs]
+
+python scripts/build_docs.py
+```
+
+The text, equations and figures on those pages are in [docs](./docs) and
+[scripts/make_figures.py](./scripts/make_figures.py).
+
+Changes in each version are in the [changelog](./CHANGELOG.md).
+
 ## Usage
 
 Where consistent with the definition of the functions, all arguments may
@@ -88,6 +101,131 @@ python -m pymap3d geodetic2ecef 40.0 -105.0 1600.0
 
 > -1266643.1360426995 -4727176.53876973 4079014.032375875
 
+### Satellite tracks
+
+The ECI and TEME functions accept one time for all points, or an array with one time per point.
+For example, the ground track of a satellite from its two-line elements (TLE), using the
+[sgp4](https://pypi.org/project/sgp4/) package and NumPy:
+
+```python
+import numpy as np
+import pymap3d as pm
+from sgp4.api import Satrec
+from sgp4.conveniences import jday_datetime
+from datetime import datetime, timedelta, timezone
+
+sat = Satrec.twoline2rv(
+    "1 25544U 98067A   19343.69339541  .00001764  00000-0  38792-4 0  9991",
+    "2 25544  51.6439 211.2001 0007417  17.6667  85.6398 15.50103472202482",
+)
+start = datetime(2019, 12, 9, 17, tzinfo=timezone.utc)
+times = [start + timedelta(minutes=m) for m in range(90)]
+
+jd, fr = np.array([jday_datetime(t) for t in times]).T.copy()
+error, r, v = sat.sgp4_array(jd, fr)
+
+# SGP4 output is TEME, in kilometers
+x, y, z = pm.teme2ecef(*(r.T * 1000), times)
+
+lat, lon, alt = pm.ecef2geodetic(x, y, z)
+az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
+
+# with velocity, relative to the rotating Earth
+x, y, z, vx, vy, vz = pm.teme2ecef_state(*(r.T * 1000), *(v.T * 1000), times)
+
+# speed and direction of the point below the satellite, over the ground
+speed, course, climb = pm.ground_track_velocity(x, y, z, vx, vy, vz)
+```
+
+### Lines of sight
+
+Where a satellite's camera looks when it is rolled 20 degrees from straight down, using the positions
+and velocities from above. Positive roll is right side down, so the camera looks left of the track:
+
+```python
+to_ecef = np.array(pm.lvlh2ecef_matrix(x, y, z, vx, vy, vz))  # orbit axes: forward, right, down
+boresight = np.array(pm.body2ned_matrix(yaw=0, pitch=0, roll=20)) @ [0, 0, 1]
+look = np.einsum("ij...,j->i...", to_ecef, boresight)
+
+*ground, distance = pm.ray_intersection(x, y, z, *look)
+lat, lon, _ = pm.ecef2geodetic(*ground)
+```
+
+`line_of_sight` tells whether the Earth is between two points, `horizon` gives the farthest visible
+point of the surface, `tangent_point` the lowest point of a line, and `reflection_point` where a signal
+reflects off the surface. Terrain and refraction are neglected.
+
+### Refraction
+
+The atmosphere bends light and radio waves, so objects look higher than they are. Coordinate
+conversions neglect this. To get the elevation at which an object is seen, or the opposite:
+
+```python
+az, el, _ = pm.geodetic2aer(lat, lon, alt, lat0, lon0, h0)
+
+apparent = pm.apparent_elevation(el, h0, alt)
+el = pm.true_elevation(apparent, h0, alt)
+
+pm.apparent_elevation(10)  # a star: 10.086
+pm.apparent_elevation(el, h0, alt, atmosphere="radio")
+```
+
+`lookAtSpheroid` has the same option, for the point of the ground that a camera or radar sees:
+
+```python
+from pymap3d.los import lookAtSpheroid
+
+lat, lon, srange = lookAtSpheroid(lat0, lon0, h0, az, tilt, atmosphere="optical")
+```
+
+The atmosphere is an average one. Weather changes the bend by several percent, and much more within
+about a degree of the horizon. For other conditions or planets, `atmosphere` can be a tuple of the
+refractivity (refractive index - 1) at zero altitude and the altitude in meters over which it falls by a
+factor of e.
+
+### Paths
+
+How far an aircraft is from its planned route, and how far along it:
+
+```python
+lats, lons = [40, 42, 45], [-75, -70, -69]
+
+lat, lon, distance, along = pm.path_nearest(41.5, -72, lats, lons)
+lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on the route
+length = pm.path_length(lats, lons)[-1]
+```
+
+### Crossings
+
+Where two routes cross, where a route enters and leaves a circle, and the two places that are at known
+distances from two others:
+
+```python
+lat, lon = pm.gcxgc(40, -75, 50, 45, -75, 120)  # two points, each with a heading
+lat, lon = pm.gcxsc(40, -75, 50, 43, -70, 200e3)  # a point with a heading, and 200 km around another
+lat, lon = pm.scxsc(40, -75, 300e3, 42, -70, 400e3)  # 300 km from one, and 400 km from the other
+```
+
+Each gives two latitudes and two longitudes, which are NaN if they don't meet.
+
+### Uncertainty on a map
+
+The ellipse that contains a position with 95% probability, from its covariance in ENU:
+
+```python
+import numpy as np
+import pymap3d as pm
+
+cov = np.array(pm.aer2enu_covariance(az=30, el=20, srange=50e3, sigma_az=0.2, sigma_el=0.2, sigma_range=20))
+lat, lon, _ = pm.aer2geodetic(30, 20, 50e3, 42, -82, 200)
+
+variance, axes = np.linalg.eigh(cov[:2, :2])  # east and north, smallest first
+semiminor, semimajor = 2.4477 * np.sqrt(variance)
+azimuth = np.degrees(np.arctan2(axes[0, 1], axes[1, 1]))
+
+lats, lons = pm.ellipse1(lat, lon, semimajor, semiminor, azimuth)
+```
+
 ## PyMap3D functions
 
 Functions include the
@@ -104,9 +242,13 @@ aer2ecef  aer2enu  aer2geodetic  aer2ned
 body2ecef body2ecefv body2enu body2geodetic body2ned
          body2nwu body2sez
 ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
+ned2ecefv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
-ecef2eci  eci2ecef eci2aer aer2eci geodetic2eci eci2geodetic
+ecef2eci  eci2ecef ecef2eci_state eci2ecef_state ecef2eci_accel eci2ecef_accel
+         eci2ecef_matrix ecef2eci_matrix
+         eci2aer aer2eci geodetic2eci eci2geodetic
+teme2ecef ecef2teme teme2ecef_state ecef2teme_state
 enu2aer  enu2ecef   enu2geodetic
          enu2body  enu2body_matrix
          ecef2enu_matrix  enu2ecef_matrix
@@ -121,11 +263,25 @@ nwu2aer  nwu2ecef   nwu2geodetic
          ecef2nwu_matrix  nwu2ecef_matrix
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
+quaternion2ypr ypr2quaternion matrix2ypr
+quaternion2matrix matrix2quaternion
+quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
+quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
+rotate_covariance aer2enu_covariance dop
+Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
-lookAtSpheroid
-track2 departure meanm
+ground_track_velocity
+lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
+apparent_elevation true_elevation
+path_length path_points path_nearest
+ecef2lvlh_matrix lvlh2ecef_matrix
+ecef2vnb_matrix vnb2ecef_matrix
+areaquad
+track1 track2 scircle1 scircle2 ellipse1 departure meanm
+gcxgc gcxsc scxsc
 rcurve rsphere
+parallel meridian transverse directional geocentric_radius
 geod2geoc geoc2geod
 geodetic2spherical spherical2geodetic
 
@@ -252,6 +408,15 @@ lat2, lon2 = pmv.vreckon(lat1, lon1, ground_range_m, azimuth_deg)
 dist_m, azimuth_deg = pmv.vdist(lat1, lon1, lat2, lon2)
 ```
 
+Karney's method is accurate to nanometers, for any two points, and also accepts arrays:
+
+```python
+import pymap3d.karney as pmk
+
+dist_m, azimuth1_deg, azimuth2_deg = pmk.geodesic_inverse(lat1, lon1, lat2, lon2)
+lat2, lon2, azimuth2_deg = pmk.geodesic_direct(lat1, lon1, azimuth1_deg, dist_m)
+```
+
 Additional functions:
 
 * loxodrome_inverse: rhumb line distance and azimuth between ellipsoid points (lat,lon)  akin to Matlab `distance('rh', ...)` and `azimuth('rh', ...)`
@@ -287,6 +452,38 @@ r_ecef_to_enu = pm.ecef2enu_matrix(lat0, lon0)
 r_enu_to_ecef = pm.enu2ecef_matrix(lat0, lon0)
 ```
 
+### Uncertainty
+
+Rotate the 3x3 covariance of a position or velocity with any of the rotation matrices,
+or get it from the standard deviations of azimuth, elevation and slant range:
+
+```python
+cov_enu = pm.aer2enu_covariance(az, el, srange, sigma_az, sigma_el, sigma_range)
+cov_ecef = pm.rotate_covariance(cov_enu, pm.enu2ecef_matrix(lat0, lon0))
+```
+
+Dilution of precision of a satellite navigation receiver, from the azimuth and elevation of each
+satellite. For arrays, the first dimension is satellites, and others can be times:
+
+```python
+az, el, _ = pm.ecef2aer(x, y, z, lat0, lon0, h0)
+gdop, pdop, hdop, vdop, tdop = pm.dop(az, el, min_el=10)
+```
+
+### Height above mean sea level
+
+Altitudes in PyMap3D are above the ellipsoid, which differs from mean sea level (the geoid) by up to
+about 100 meters. To convert, download a geoid file from
+[GeographicLib](https://geographiclib.sourceforge.io/C++/doc/geoid.html), such as `egm96-5`, and give
+the name of the `.pgm` file in it:
+
+```python
+geoid = pm.Geoid("egm96-5.pgm")
+
+alt = height_above_sea_level + geoid.height(lat, lon)
+height_above_sea_level = alt - geoid.height(lat, lon)
+```
+
 ### Body Frame
 
 PyMap3D also includes an aerospace body frame:
@@ -307,6 +504,33 @@ import pymap3d as pm
 xb, yb, zb = pm.ned2body(n, e, d, yaw, pitch, roll)
 n, e, d = pm.body2ned(xb, yb, zb, yaw, pitch, roll)
 ```
+
+Convert an attitude quaternion to yaw, pitch, roll for these functions:
+
+```python
+yaw, pitch, roll = pm.quaternion2ypr((w, x, y, z))
+w, x, y, z = pm.ypr2quaternion(yaw, pitch, roll)
+```
+
+By default, the scalar `w` is first, and the quaternion rotates vectors from the body axes above to NED.
+Use `scalar_first=False` for `(x, y, z, w)`, and `direction="ned2body"` for the inverse rotation.
+
+ROS uses other axes: ENU, with body `y` left and `z` up. For a ROS quaternion `x, y, z, w`:
+
+```python
+yaw, pitch, roll = pm.quaternion2ypr((w + z, x + y, x - y, w - z))
+```
+
+Combine, apply and interpolate quaternions, for one or for arrays of shape `(..., 4)`:
+
+```python
+q = pm.quaternion_multiply(q_ned_from_body, q_body_from_camera)  # the right one is applied first
+n, e, d = pm.quaternion_rotate(q, x, y, z)
+q = pm.quaternion_interpolate(q1, q2, fraction)
+matrix = pm.quaternion2matrix(q)
+```
+
+Matlab `quatrotate()` does the opposite rotation, since it rotates the axes instead of the vector.
 
 The composed body transforms can use any of the supported local parent frames:
 `frame="ned"`, `frame="enu"`, `frame="nwu"`, or `frame="sez"`.
@@ -362,9 +586,11 @@ As noted above, use list comprehension if you need vector data without Numpy.
 
 ### Caveats
 
-* Atmospheric effects neglected in all functions not invoking AstroPy.
-  Would need to update code to add these input parameters (just start a GitHub Issue to request).
-* Planetary perturbations and nutation etc. not fully considered.
+* Atmospheric refraction is neglected, also when Astropy is used, except in `apparent_elevation`,
+  `true_elevation`, and `lookAtSpheroid` if its `atmosphere` option is given. Signal delays and the
+  ionosphere are not modeled.
+* Without Astropy, the ECI functions include precession, the main terms of nutation, and the Earth
+  orientation parameters `delta_ut1`, `xp` and `yp` if you pass them.
 
 ## Compare to Matlab Mapping and Aerospace Toolbox
 

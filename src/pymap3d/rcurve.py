@@ -12,9 +12,25 @@ __all__ = ["parallel", "meridian", "transverse", "directional", "geocentric_radi
 
 def geocentric_radius(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True):
     """
-    compute geocentric radius at geodetic latitude
+    Distance from the center of the ellipsoid to its surface, at a geodetic latitude
 
-    https://en.wikipedia.org/wiki/Earth_radius#Geocentric_radius
+    Parameters
+    ----------
+    geodetic_lat : array-like float
+        geodetic latitude
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    radius : array-like float
+        distance [meters]
+
+    References
+    ----------
+    * Earth radius. Wikipedia. https://en.wikipedia.org/wiki/Earth_radius#Geocentric_radius
     """
 
     ell = resolve_ellipsoid(ell)
@@ -53,6 +69,11 @@ def parallel(lat: FloatLike | FloatArray, ell: Ellipsoid | None = None, deg: boo
     -------
     radius: float
         radius of ellipsoid (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 4-21. https://doi.org/10.3133/pp1395
     """
 
     if deg:
@@ -62,7 +83,8 @@ def parallel(lat: FloatLike | FloatArray, ell: Ellipsoid | None = None, deg: boo
 
 
 def meridian(lat, ell: Ellipsoid | None = None, deg: bool = True):
-    """computes the meridional radius of curvature for the ellipsoid
+    """
+    computes the meridional radius of curvature for the ellipsoid
 
     like Matlab rcurve('meridian', ...)
 
@@ -79,6 +101,11 @@ def meridian(lat, ell: Ellipsoid | None = None, deg: bool = True):
     -------
     radius: array-like float
         radius of ellipsoid
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 4-18. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -92,7 +119,8 @@ def meridian(lat, ell: Ellipsoid | None = None, deg: bool = True):
 
 
 def transverse(lat: FloatLike | FloatArray, ell: Ellipsoid | None = None, deg: bool = True):
-    """computes the radius of the curve formed by a plane
+    """
+    computes the radius of the curve formed by a plane
     intersecting the ellipsoid at the latitude which is
     normal to the surface of the ellipsoid
 
@@ -111,6 +139,11 @@ def transverse(lat: FloatLike | FloatArray, ell: Ellipsoid | None = None, deg: b
     -------
     radius: array-like float
         radius of ellipsoid (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 4-20. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)

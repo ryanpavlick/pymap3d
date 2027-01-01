@@ -180,6 +180,8 @@ def geodetic2enu(
     deg: bool = True,
 ) -> tuple:
     """
+    Geodetic coordinates of a target to east, north, up from an observer
+
     Parameters
     ----------
     lat : array-like float
@@ -245,6 +247,11 @@ def enu2ecefv(
     z : array-like float
         target z ECEF coordinate
 
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     if deg:
         lat0 = radians(lat0)
@@ -259,7 +266,27 @@ def enu2ecefv(
 
 def ecef2enu_matrix(lat0, lon0, deg: bool = True):
     """
-    Rotation matrix that maps ECEF vectors into ENU coordinates.
+    Rotation matrix that maps ECEF vectors into ENU (east, north, up)
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     return _ecef2enu_rotation(lat0, lon0, deg=deg)
@@ -267,7 +294,27 @@ def ecef2enu_matrix(lat0, lon0, deg: bool = True):
 
 def enu2ecef_matrix(lat0, lon0, deg: bool = True):
     """
-    Rotation matrix that maps ENU vectors into ECEF coordinates.
+    Rotation matrix that maps ENU (east, north, up) vectors into ECEF
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     return _enu2ecef_rotation(lat0, lon0, deg=deg)

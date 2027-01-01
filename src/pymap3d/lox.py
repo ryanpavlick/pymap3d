@@ -55,6 +55,11 @@ def meridian_dist(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True
     -------
     dist : array-like float
          distance (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-20 to 3-23. https://doi.org/10.3133/pp1395
     """
     return meridian_arc(0.0, lat, ell, deg)
 

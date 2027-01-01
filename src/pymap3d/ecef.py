@@ -61,15 +61,18 @@ def geodetic2ecef(
 
     Returns
     -------
-
-    ECEF (Earth centered, Earth fixed)  x,y,z
-
     x : array-like float
         point x ECEF coordinate (meters)
     y : array-like float
         point y ECEF coordinate (meters)
     z : array-like float
         point z ECEF coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Ellipsoidal and
+      Cartesian coordinates conversion. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Ellipsoidal_and_Cartesian_Coordinates_Conversion
     """
 
     if deg:
@@ -320,6 +323,12 @@ def ecef2enuv(
         target north ENU coordinate (meters)
     wUp : array-like float
         target up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     if deg:
         lat0 = radians(lat0)
@@ -448,6 +457,12 @@ def ecef2enu(
         target north ENU coordinate (meters)
     Up: array-like float
         target up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     x0, y0, z0 = geodetic2ecef(lat0, lon0, h0, ell, deg=deg)
 
@@ -493,6 +508,12 @@ def enu2uvw(
         y ECEF displacement (meters)
     w : array-like float
         z ECEF displacement (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     if deg:
@@ -542,6 +563,12 @@ def uvw2enu(
         North ENU coordinate (meters)
     Up : array-like float
         Up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     if deg:
         lat0 = radians(lat0)
@@ -707,6 +734,12 @@ def enu2ecef(
         target y ECEF coordinate (meters)
     z : array-like float
         target z ECEF coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     x0, y0, z0 = geodetic2ecef(lat0, lon0, h0, ell, deg=deg)

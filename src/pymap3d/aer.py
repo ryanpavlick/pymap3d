@@ -320,9 +320,6 @@ def aer2ecef(
 
     Returns
     -------
-
-    ECEF (Earth centered, Earth fixed)  x,y,z
-
     x : array-like float
         ECEF x coordinate (meters)
     y : array-like float

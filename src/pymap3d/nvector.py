@@ -19,21 +19,34 @@ from .utils import lists2array
 
 def geodetic2nvector(lat: FloatLike, lon: FloatLike, deg: bool = True) -> tuple:
     """
-    Convert geodetic coordinates (latitude, longitude) to an n-vector.
+    Geodetic latitude and longitude to n-vector
 
-    Parameters:
-        lat : array-like float
-            Geodetic latitude(s).
-        lon : array-like float
-            Geodetic longitude(s).
-        ell : str or tuple, optional
-            Reference ellipsoid (default is None, which uses WGS84).
-        deg : bool, optional
-            If True (default), inputs are in degrees. If False, use radians.
+    An n-vector is a unit vector perpendicular to the ellipsoid. Unlike latitude and longitude, it
+    has no
+    singularities at the poles or jump at 180 degrees longitude.
 
-    Returns:
-        n1, n2, n3 : ndarray
-            Components of the n-vector in the Earth-Centered Earth-Fixed (ECEF) coordinate system.
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude
+    lon : array-like float
+        longitude
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    n1 : array-like float
+        x ECEF component of the n-vector
+    n2 : array-like float
+        y ECEF component of the n-vector
+    n3 : array-like float
+        z ECEF component of the n-vector
+
+    References
+    ----------
+    * Gade, K. (2010). A non-singular horizontal position representation. Journal of Navigation
+      63, 395-417. https://doi.org/10.1017/S0373463309990415
     """
 
     if deg:
@@ -92,19 +105,36 @@ def ecef2nvector(
     x: FloatLike, y: FloatLike, z: FloatLike, ell: Ellipsoid | None = None, deg: bool = True
 ):
     """
-    Convert ECEF coordinates to an n-vector.
+    ECEF coordinates to n-vector
 
-    Parameters:
-        x, y, z : array-like float
-            ECEF coordinates in meters.
-        ell : str or tuple, optional
-            Reference ellipsoid (default is None, which uses WGS84).
-        deg : bool, optional
-            If True (default), geodetic2nvector() inputs are in degrees. If False, in radians.
+    Altitude is lost. Use ``ecef2geodetic()`` to get it.
 
-    Returns:
-        n1, n2, n3 : ndarray
-            Components of the n-vector in the Earth-Centered Earth-Fixed (ECEF) coordinate system.
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        has no effect on the result
+
+    Results
+    -------
+    n1 : array-like float
+        x ECEF component of the n-vector
+    n2 : array-like float
+        y ECEF component of the n-vector
+    n3 : array-like float
+        z ECEF component of the n-vector
+
+    References
+    ----------
+    * Gade, K. (2010). A non-singular horizontal position representation. Journal of Navigation
+      63, 395-417. https://doi.org/10.1017/S0373463309990415
     """
 
     lat, lon, _ = ecef2geodetic(x, y, z, ell=ell, deg=deg)
@@ -120,21 +150,36 @@ def nvector2ecef(
     deg: bool = True,
 ):
     """
-    Convert an n-vector to ECEF coordinates.
+    n-vector and altitude to ECEF coordinates
 
-    Parameters:
-        n1, n2, n3 : array-like float
-            Components of the n-vector in the Earth-Centered Earth-Fixed (ECEF) coordinate system.
-        alt : array-like float, optional
-            Altitude in meters (default is 0).
-        ell : str or tuple, optional
-            Reference ellipsoid (default is None, which uses WGS84).
-        deg : bool, optional
-            If True (default), nvector2geodetic() outputs are in degrees. If False, in radians.
+    Parameters
+    ----------
+    n1 : array-like float
+        x ECEF component of the n-vector
+    n2 : array-like float
+        y ECEF component of the n-vector
+    n3 : array-like float
+        z ECEF component of the n-vector
+    alt : array-like float, optional
+        altitude above the ellipsoid [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        has no effect on the result
 
-    Returns:
-        x, y, z : ndarray
-            ECEF coordinates in meters.
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+
+    References
+    ----------
+    * Gade, K. (2010). A non-singular horizontal position representation. Journal of Navigation
+      63, 395-417. https://doi.org/10.1017/S0373463309990415
     """
     lat, lon = nvector2geodetic(n1, n2, n3, deg=deg)
     return geodetic2ecef(lat, lon, alt, ell=ell, deg=deg)
@@ -222,6 +267,11 @@ def nvector_interpolate(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, fraction: float) -> 
     -------
     ni_1, ni_2, ni_3 : float
         Components of interpolated n-vector.
+
+    References
+    ----------
+    * Shoemake, K. (1985). Animating rotation with quaternion curves. ACM SIGGRAPH Computer
+      Graphics 19(3), 245-254. https://doi.org/10.1145/325165.325242
     """
     dot = _dot3(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3)
     # clamp to [-1, 1] for safety
@@ -262,6 +312,10 @@ def nvector_mean(n1s, n2s, n3s) -> tuple:
     -------
     n1, n2, n3 : float
         Components of the mean n-vector (normalized to unit length).
+
+    References
+    ----------
+    * Gade, K. Position calculations with n-vector, example 7. https://www.navlab.net/nvector/
     """
     s1 = sum(n1s)
     s2 = sum(n2s)
@@ -348,6 +402,10 @@ def nvector_intersection(
     -------
     ni_1, ni_2, ni_3 : float
         Components of the intersection n-vector.
+
+    References
+    ----------
+    * Gade, K. Position calculations with n-vector, example 9. https://www.navlab.net/nvector/
     """
     # Normals to each great circle plane
     c1_1, c1_2, c1_3 = _cross3(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3)
