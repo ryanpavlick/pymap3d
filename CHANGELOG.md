@@ -65,6 +65,8 @@ Check these before upgrading from 3.2.0.
   `track1()`, `scircle1()`, `scircle2()`, `ellipse1()`.
 * Crossings of two geodesics, of a geodesic and a circle, and of two circles, on the ellipsoid:
   `gcxgc()`, `gcxsc()`, `scxsc()`.
+* Atmospheric refraction of light and radio waves: `apparent_elevation()` and `true_elevation()` for
+  stars, satellites and objects in the atmosphere, and the `atmosphere` option of `lookAtSpheroid()`.
 * Vectors from NED to ECEF: `ned2ecefv()`.
 * Dilution of precision (GDOP, PDOP, HDOP, VDOP, TDOP) from satellite directions: `dop()`.
 * Height of the geoid, to convert to and from height above mean sea level: `Geoid`. It reads an EGM84,

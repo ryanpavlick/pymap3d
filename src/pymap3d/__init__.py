@@ -173,6 +173,7 @@ if TYPE_CHECKING:
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
     from .paths import path_length, path_nearest, path_points
     from .quaternion import quaternion2ypr, ypr2quaternion
+    from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
 # These are imported when first used, so that importing PyMap3D is fast
@@ -199,6 +200,8 @@ _LAZY = {
     "path_points": "paths",
     "quaternion2ypr": "quaternion",
     "ypr2quaternion": "quaternion",
+    "apparent_elevation": "refraction",
+    "true_elevation": "refraction",
     "ellipse1": "tracks",
     "scircle1": "tracks",
     "scircle2": "tracks",
@@ -223,6 +226,8 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "apparent_elevation",
+    "true_elevation",
     "path_length",
     "path_nearest",
     "path_points",

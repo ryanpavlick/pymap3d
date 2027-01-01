@@ -152,6 +152,34 @@ lat, lon, _ = pm.ecef2geodetic(*ground)
 point of the surface, `tangent_point` the lowest point of a line, and `reflection_point` where a signal
 reflects off the surface. Terrain and refraction are neglected.
 
+### Refraction
+
+The atmosphere bends light and radio waves, so objects look higher than they are. Coordinate
+conversions neglect this. To get the elevation at which an object is seen, or the opposite:
+
+```python
+az, el, _ = pm.geodetic2aer(lat, lon, alt, lat0, lon0, h0)
+
+apparent = pm.apparent_elevation(el, h0, alt)
+el = pm.true_elevation(apparent, h0, alt)
+
+pm.apparent_elevation(10)  # a star: 10.086
+pm.apparent_elevation(el, h0, alt, atmosphere="radio")
+```
+
+`lookAtSpheroid` has the same option, for the point of the ground that a camera or radar sees:
+
+```python
+from pymap3d.los import lookAtSpheroid
+
+lat, lon, srange = lookAtSpheroid(lat0, lon0, h0, az, tilt, atmosphere="optical")
+```
+
+The atmosphere is an average one. Weather changes the bend by several percent, and much more within
+about a degree of the horizon. For other conditions or planets, `atmosphere` can be a tuple of the
+refractivity (refractive index - 1) at zero altitude and the altitude in meters over which it falls by a
+factor of e.
+
 ### Paths
 
 How far an aircraft is from its planned route, and how far along it:
@@ -239,6 +267,7 @@ body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
 ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
+apparent_elevation true_elevation
 path_length path_points path_nearest
 ecef2lvlh_matrix lvlh2ecef_matrix
 ecef2vnb_matrix vnb2ecef_matrix
@@ -540,9 +569,11 @@ As noted above, use list comprehension if you need vector data without Numpy.
 
 ### Caveats
 
-* Atmospheric effects neglected in all functions not invoking AstroPy.
-  Would need to update code to add these input parameters (just start a GitHub Issue to request).
-* Planetary perturbations and nutation etc. not fully considered.
+* Atmospheric refraction is neglected, also when Astropy is used, except in `apparent_elevation`,
+  `true_elevation`, and `lookAtSpheroid` if its `atmosphere` option is given. Signal delays and the
+  ionosphere are not modeled.
+* Without Astropy, the ECI functions include precession, the main terms of nutation, and the Earth
+  orientation parameters `delta_ut1`, `xp` and `yp` if you pass them.
 
 ## Compare to Matlab Mapping and Aerospace Toolbox
 
