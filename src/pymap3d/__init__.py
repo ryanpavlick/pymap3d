@@ -91,7 +91,7 @@ from .enu import (
     ecef2enu_matrix,
     enu2ecef_matrix,
 )
-from .los import horizon, line_of_sight, ray_intersection, tangent_point
+from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
 from .lvlh import ecef2lvlh_matrix, lvlh2ecef_matrix
 from .ned import (
     aer2ned,
@@ -162,6 +162,7 @@ from .nvector import (
     nvector_intersection,
 )
 
+from .paths import path_length, path_nearest, path_points
 from .tracks import ellipse1, scircle1, scircle2, track1
 from .rcurve import parallel, meridian, transverse, geocentric_radius
 
@@ -179,6 +180,10 @@ __all__ = [
     "line_of_sight",
     "horizon",
     "tangent_point",
+    "reflection_point",
+    "path_length",
+    "path_nearest",
+    "path_points",
     "ecef2lvlh_matrix",
     "lvlh2ecef_matrix",
     "rotate_covariance",

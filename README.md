@@ -146,8 +146,20 @@ lat, lon, _ = pm.ecef2geodetic(*ground)
 ```
 
 `line_of_sight` tells whether the Earth is between two points, `horizon` gives the farthest visible
-point of the surface, and `tangent_point` the lowest point of a line. Terrain and refraction are
-neglected.
+point of the surface, `tangent_point` the lowest point of a line, and `reflection_point` where a signal
+reflects off the surface. Terrain and refraction are neglected.
+
+### Paths
+
+How far an aircraft is from its planned route, and how far along it:
+
+```python
+lats, lons = [40, 42, 45], [-75, -70, -69]
+
+lat, lon, distance, along = pm.path_nearest(41.5, -72, lats, lons)
+lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on the route
+length = pm.path_length(lats, lons)[-1]
+```
 
 ### Uncertainty on a map
 
@@ -206,7 +218,8 @@ quaternion2ypr ypr2quaternion
 rotate_covariance aer2enu_covariance
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
-lookAtSpheroid ray_intersection line_of_sight horizon tangent_point
+lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
+path_length path_points path_nearest
 ecef2lvlh_matrix lvlh2ecef_matrix
 areaquad
 track1 track2 scircle1 scircle2 ellipse1 departure meanm

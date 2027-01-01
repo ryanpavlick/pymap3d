@@ -1,4 +1,4 @@
-"""Lines of sight: where they meet the ellipsoid, the horizon, and what is hidden"""
+"""Lines of sight: where they meet or reflect off the ellipsoid, the horizon, what is hidden"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from .aer import aer2enu
 from .ecef import ecef2geodetic, enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .frames import _enu2ecef_rotation
-from .mathfun import cos, radians, sin, sqrt
+from .mathfun import atan2, cos, radians, sin, sqrt
 from .rcurve import meridian, transverse
 from .utils import match_shapes, sequence2array, unwrap_scalar
 
@@ -18,7 +18,14 @@ try:
 except ImportError:
     pass
 
-__all__ = ["lookAtSpheroid", "ray_intersection", "line_of_sight", "horizon", "tangent_point"]
+__all__ = [
+    "lookAtSpheroid",
+    "ray_intersection",
+    "line_of_sight",
+    "horizon",
+    "tangent_point",
+    "reflection_point",
+]
 
 # A point this close to the surface is on it, to allow for rounding. Relative to the radius squared:
 # about 0.3 micrometers for Earth.
@@ -443,6 +450,178 @@ def tangent_point(
         distance = distance - climb / _nonzero(curvature)
 
     return unwrap_scalar(x + distance * u, y + distance * v, z + distance * w, distance)
+
+
+def reflection_point(
+    x1: FloatLike,
+    y1: FloatLike,
+    z1: FloatLike,
+    x2: FloatLike,
+    y2: FloatLike,
+    z2: FloatLike,
+    alt: FloatLike = 0.0,
+    ell: Ellipsoid | None = None,
+) -> tuple:
+    """
+    Point of the surface where a signal from one point reflects to another, like a mirror
+
+    This is where a satellite sees the reflection of the Sun (sun glint) or of a navigation satellite.
+    The directions to both points have the same elevation and opposite azimuths there, and the
+    distance from one point to the surface to the other is shortest. The points may be exchanged.
+    Terrain and atmospheric refraction are neglected.
+
+    Parameters
+    ----------
+    x1 : array-like float
+        first point, x ECEF coordinate [meters]
+    y1 : array-like float
+        first point, y ECEF coordinate [meters]
+    z1 : array-like float
+        first point, z ECEF coordinate [meters]
+    x2 : array-like float
+        second point, x ECEF coordinate [meters]
+    y2 : array-like float
+        second point, y ECEF coordinate [meters]
+    z2 : array-like float
+        second point, z ECEF coordinate [meters]
+    alt : array-like float, optional
+        geodetic altitude of the surface, such as of the sea [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate of the reflection point [meters]
+    y : array-like float
+        y ECEF coordinate of the reflection point [meters]
+    z : array-like float
+        z ECEF coordinate of the reflection point [meters]
+    distance : array-like float
+        length of the reflected path, from one point to the surface to the other [meters]
+
+    Values are NaN if there is no reflection, because the ellipsoid is in the way or a point is not
+    above the surface.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    x1, y1, z1, x2, y2, z2, alt = _floats(x1, y1, z1, x2, y2, z2, alt)
+
+    q1, q2 = (x1, y1, z1), (x2, y2, z2)
+    lat, lon = _equal_elevation(q1, q2, alt, ell)
+
+    # Newton's method in the plane that is level at the point
+    for _ in range(8):
+        p = geodetic2ecef(lat, lon, alt, ell, deg=False)
+        east, north, up = _axes(lat, lon)
+        d1, size1 = _direction(p, q1)
+        d2, size2 = _direction(p, q2)
+
+        # axes along the path, toward the first point, and across it
+        t_e = _dot(d1, east) - _dot(d2, east)
+        t_n = _dot(d1, north) - _dot(d2, north)
+        level = sqrt(t_e**2 + t_n**2)
+        t_e = _where(level > 0, t_e / _where(level > 0, level, 1.0), 1.0)
+        t_n = _where(level > 0, t_n / _where(level > 0, level, 1.0), 0.0)
+        along = tuple(t_e * a + t_n * b for a, b in zip(east, north))
+        across = tuple(t_e * b - t_n * a for a, b in zip(east, north))
+
+        a1, c1, u1 = (_dot(d1, axis) for axis in (along, across, up))
+        a2, c2, u2 = (_dot(d2, axis) for axis in (along, across, up))
+
+        # curvature of the surface
+        k_east = 1 / (transverse(lat, ell, deg=False) + alt)
+        k_north = 1 / (meridian(lat, ell, deg=False) + alt)
+        k_along = t_e**2 * k_east + t_n**2 * k_north
+        k_across = t_n**2 * k_east + t_e**2 * k_north
+
+        # the length of the path is least
+        h_aa = (1 - a1**2) / size1 + (1 - a2**2) / size2 + (u1 + u2) * k_along
+        h_cc = (1 - c1**2) / size1 + (1 - c2**2) / size2 + (u1 + u2) * k_across
+        h_ac = -(a1 * c1 / size1 + a2 * c2 / size2)
+        determinant = _nonzero(h_aa * h_cc - h_ac**2)
+        steep_a = ((a1 + a2) * h_cc - (c1 + c2) * h_ac) / determinant
+        steep_c = ((c1 + c2) * h_aa - (a1 + a2) * h_ac) / determinant
+
+        # The length hardly changes near the horizon, where h_aa is zero. Use that the elevations are
+        # equal instead, which in turn says little if the points are overhead.
+        change = a1 * (u1 / size1 + k_along) - a2 * (u2 / size2 + k_along)
+        low_a = (u2 - u1) / _nonzero(change)
+        low_c = (c1 + c2) / _nonzero(
+            (1 - c1**2) / size1
+            + (1 - c2**2) / size2
+            + _where(u1 + u2 > 0, u1 + u2, 0.0) * k_across
+        )
+
+        steep = u1 + u2 > 1
+        move_a, move_c = _where(steep, steep_a, low_a), _where(steep, steep_c, low_c)
+        px, py, pz = (a + move_a * b + move_c * c for a, b, c in zip(p, along, across))
+        lat, lon, _ = ecef2geodetic(px, py, pz, ell, deg=False)
+
+    x, y, z = geodetic2ecef(lat, lon, alt, ell, deg=False)
+    sin1, sin2, distance = _sin_elevations(q1, q2, (x, y, z), _axes(lat, lon)[2])
+    found = (sin1 > 0) & (sin2 > 0) & (abs(sin1 - sin2) < 1e-6)
+
+    return unwrap_scalar(*(_where(found, v, nan) for v in (x, y, z, distance)))
+
+
+def _equal_elevation(q1, q2, alt, ell: Ellipsoid) -> tuple:
+    """
+    Latitude and longitude in radians where two points have the same elevation, on the arc of
+    vertical directions between those of the points. This is near reflection_point().
+    """
+
+    lat1, lon1, h1 = ecef2geodetic(q1[0], q1[1], q1[2], ell, deg=False)
+    lat2, lon2, h2 = ecef2geodetic(q2[0], q2[1], q2[2], ell, deg=False)
+
+    up1, up2 = _axes(lat1, lon1)[2], _axes(lat2, lon2)[2]
+    side = _cross(_cross(up1, up2), up1)
+    size = sqrt(_dot(side, side))
+    side = tuple(v / _where(size > 0, size, 1.0) for v in side)
+    total = atan2(size, _dot(up1, up2))
+
+    # bisection: with distance from the first point, its elevation falls, and the other one's rises
+    low, high = 0.0 * total, _where((h1 > alt) & (h2 > alt), total, nan)
+    for _ in range(30):
+        angle = 0.5 * (low + high)
+        up = tuple(a * cos(angle) + b * sin(angle) for a, b in zip(up1, side))
+        lat, lon = atan2(up[2], sqrt(up[0] ** 2 + up[1] ** 2)), atan2(up[1], up[0])
+        sin1, sin2, _ = _sin_elevations(q1, q2, geodetic2ecef(lat, lon, alt, ell, deg=False), up)
+        low, high = _where(sin1 > sin2, angle, low), _where(sin1 > sin2, high, angle)
+
+    return lat, lon
+
+
+def _sin_elevations(q1, q2, p, up) -> tuple:
+    """Sines of the elevations of two points seen from p, and the sum of the distances to them"""
+
+    (d1, size1), (d2, size2) = _direction(p, q1), _direction(p, q2)
+
+    return _dot(d1, up), _dot(d2, up), size1 + size2
+
+
+def _direction(start, end) -> tuple:
+    """Unit vector from one point to another, and the distance"""
+
+    d = tuple(b - a for a, b in zip(start, end))
+    size = _nonzero(sqrt(_dot(d, d)))
+
+    return tuple(v / size for v in d), size
+
+
+def _axes(lat, lon) -> tuple:
+    """Unit vectors to the east, north and up, in ECEF, from radians"""
+
+    rows = _enu2ecef_rotation(lat, lon, deg=False)
+    return tuple(tuple(row[i] for row in rows) for i in range(3))
+
+
+def _cross(a, b) -> tuple:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
 
 
 def _floats(*values) -> tuple:

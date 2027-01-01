@@ -51,6 +51,9 @@ Check these before upgrading from 3.2.0.
   the horizon of an observer, `horizon()`; and the lowest point of a line, `tangent_point()`.
 * Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
   `lvlh2ecef_matrix()`.
+* Point where a signal reflects off the ellipsoid, such as sun glint: `reflection_point()`.
+* Paths of two or more points: `path_length()`, `path_points()` for positions and headings along it,
+  and `path_nearest()` for the distance to it.
 * Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:
   `track1()`, `scircle1()`, `scircle2()`, `ellipse1()`.
 * Area of a cell of a latitude/longitude grid, like Matlab: `areaquad()`.
