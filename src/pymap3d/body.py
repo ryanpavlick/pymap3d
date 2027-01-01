@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from math import pi, tau
+
 from .ecef import ecef2enu, enu2ecef
 from .ellipsoid import Ellipsoid
 from .enu import enu2geodetic, geodetic2enu
@@ -11,19 +13,24 @@ from .frames import (
     _body2ned_rotation,
     _body2nwu_rotation,
     _body2sez_rotation,
+    _check_rotation,
     _ecef2body_rotation,
     _enu2body_rotation,
     _matvec3,
     _ned2body_rotation,
     _nwu2body_rotation,
     _sez2body_rotation,
+    _transpose3,
 )
+from .mathfun import atan2, cos, degrees, hypot, sin
 from .ned import ecef2ned, ned2ecef, ned2geodetic, geodetic2ned
 from .nwu import ecef2nwu, geodetic2nwu, nwu2ecef, nwu2geodetic
 from .sez import ecef2sez, geodetic2sez, sez2ecef, sez2geodetic
+from .utils import unwrap_scalar
 
 __all__ = [
     "body_matrix",
+    "matrix2ypr",
     "ned2body_matrix",
     "body2ned_matrix",
     "enu2body_matrix",
@@ -71,6 +78,68 @@ def body2ned_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
     """Rotation matrix that maps body coordinates into NED."""
 
     return _body2ned_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
+
+
+def matrix2ypr(matrix, *, direction: str = "ned2body", deg: bool = True) -> tuple:
+    """
+    Yaw, pitch and roll from a rotation matrix, the inverse of ``ned2body_matrix()``
+
+    Besides NED, the matrix can be from any axes of forward, right, down, such as for the attitude of
+    a satellite relative to its orbit axes from ``ecef2lvlh_matrix()``. With NumPy, for a
+    satellite whose attitude is known as a matrix from ECEF to body axes:
+
+        matrix2ypr(numpy.array(ecef2body) @ numpy.array(ned2ecef_matrix(lat, lon)))
+
+    Parameters
+    ----------
+    matrix : tuple or array
+        3x3 rotation matrix. The first two dimensions are rows and columns, as in all matrices from
+        PyMap3D. Others are kept in the results.
+    direction : str, optional
+        "ned2body": the matrix maps vectors from NED to body axes. "body2ned": the inverse.
+    deg : bool, optional
+        degrees output (False: radians out)
+
+    Results
+    -------
+    yaw : array-like float
+        yaw, positive to the right, in [-180, 180) degrees
+    pitch : array-like float
+        pitch, positive nose up, in [-90, 90] degrees
+    roll : array-like float
+        roll, positive right wing down, in [-180, 180) degrees
+
+    At a pitch of +/-90 degrees, only a combination of yaw and roll is defined, so roll is zero.
+    """
+
+    if direction not in ("ned2body", "body2ned"):
+        raise ValueError("direction must be 'ned2body' or 'body2ned'")
+    _check_rotation(matrix)
+
+    m = matrix if direction == "ned2body" else _transpose3(matrix)
+
+    level = hypot(m[0][0], m[0][1])
+    pitch = atan2(-m[0][2], level)
+
+    # if pitch is +/-90 degrees, use yaw for a roll of zero
+    steep = level < 1e-12
+    yaw = atan2(
+        m[0][1] * (1 - steep) - m[1][0] * steep,
+        m[0][0] * (1 - steep) + m[1][1] * steep,
+    )
+    # roll that goes with this yaw, which is accurate for pitch near +/-90 degrees too
+    sy, cy = sin(yaw), cos(yaw)
+    roll = atan2(sy * m[2][0] - cy * m[2][1], cy * m[1][1] - sy * m[1][0]) * (1 - steep)
+
+    yaw, roll = (yaw + pi) % tau - pi, (roll + pi) % tau - pi
+    if deg:
+        yaw, pitch, roll = degrees(yaw), degrees(pitch), degrees(roll)
+
+    # rounding can give exactly +180 degrees
+    half = 180 if deg else pi
+    yaw, roll = yaw - 2 * half * (yaw >= half), roll - 2 * half * (roll >= half)
+
+    return unwrap_scalar(yaw, pitch, roll)
 
 
 def enu2body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):

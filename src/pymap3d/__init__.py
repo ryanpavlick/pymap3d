@@ -54,6 +54,7 @@ from .body import (
     nwu2body_matrix,
     sez2body,
     sez2body_matrix,
+    matrix2ypr,
 )
 from .dca import (
     enu2dca,
@@ -167,6 +168,20 @@ from .refraction import apparent_elevation, true_elevation
 from .crossings import gcxgc, gcxsc, scxsc
 from .paths import path_length, path_nearest, path_points
 from .tracks import ellipse1, scircle1, scircle2, track1
+from .quaternion import (
+    matrix2quaternion,
+    quaternion2matrix,
+    quaternion2ypr,
+    quaternion_conjugate,
+    quaternion_divide,
+    quaternion_interpolate,
+    quaternion_inverse,
+    quaternion_multiply,
+    quaternion_norm,
+    quaternion_normalize,
+    quaternion_rotate,
+    ypr2quaternion,
+)
 
 __all__ = [
     "aer2ecef",
@@ -311,6 +326,19 @@ __all__ = [
     "scircle1",
     "scircle2",
     "track1",
+    "matrix2ypr",
+    "matrix2quaternion",
+    "quaternion2matrix",
+    "quaternion2ypr",
+    "quaternion_conjugate",
+    "quaternion_divide",
+    "quaternion_interpolate",
+    "quaternion_inverse",
+    "quaternion_multiply",
+    "quaternion_norm",
+    "quaternion_normalize",
+    "quaternion_rotate",
+    "ypr2quaternion",
 ]
 
 

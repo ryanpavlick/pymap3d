@@ -33,6 +33,23 @@ def _cross(a, b) -> tuple:
     )
 
 
+def _check_rotation(m) -> None:
+    """Raise ValueError unless this is a 3x3 rotation matrix"""
+
+    if len(m) != 3 or any(len(row) != 3 for row in m):
+        raise ValueError("rotation matrix must be 3x3")
+
+    # Each row is the cross product of the other two, which is only so for a rotation
+    index = range(3)
+    for i in index:
+        a, b = m[(i + 1) % 3], m[(i + 2) % 3]
+        for j in index:
+            k, n = (j + 1) % 3, (j + 2) % 3
+            wrong = abs(a[k] * b[n] - a[n] * b[k] - m[i][j]) > 1e-6
+            if wrong.any() if hasattr(wrong, "any") else wrong:
+                raise ValueError("matrix isn't a rotation")
+
+
 def _rotation_x(angle):
     """Active rotation matrix about x."""
 
