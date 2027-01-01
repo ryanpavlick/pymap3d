@@ -7,14 +7,13 @@ from math import tau
 
 from ._astropy import have_astropy
 from ._typing import FloatLike, DatetimeLike
-from .timeconv import str2dt
+from .timeconv import single_time, str2dt, times2array
 from .utils import sequence2array
 from .earth_orientation import (
     greenwich_apparent_sidereal_time,
     greenwich_mean_sidereal_time,
     juliandate as _juliandate,
-    utc_to_tt,
-    utc_with_offset,
+    ut1_tt_juliandate,
     warn_eop_ignored,
 )
 
@@ -83,7 +82,7 @@ def datetime2sidereal_astropy(t: DatetimeLike, lon_radians: FloatLike):
     from astropy.coordinates import Longitude
     from astropy.time import Time
 
-    at = Time(t)
+    at = Time(single_time(t))
     tsr = at.sidereal_time(
         kind="apparent", longitude=Longitude(lon_radians, unit=u.radian)
     )
@@ -97,8 +96,8 @@ def datetime2sidereal_vallado(
     see datetime2sidereal() for description
     """
 
-    jd_ut1 = juliandate(utc_with_offset(str2dt(t), delta_ut1))
-    jd_tt = juliandate(utc_to_tt(str2dt(t)))
+    times = times2array(t)
+    jd_ut1, jd_tt = ut1_tt_juliandate(str2dt(t) if times is None else times, delta_ut1)
     gst = greenwich_apparent_sidereal_time(jd_ut1, jd_tt)
     return (gst + lon_radians) % tau
 

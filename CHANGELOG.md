@@ -86,7 +86,20 @@ Check these before upgrading from 3.2.0.
 * `lookAtSpheroid()`: an observer at zero altitude gave NaN for about half of the directions toward the
   ground, from rounding.
 * `departure()`: takes the shorter way around across the 180 degree meridian.
-* Lists are accepted by the NED, NWU, SEZ and DCA functions, `enu2aer()`, `geoc2geod()`,
+* `geoc2geod()`: a term had the wrong sign, which gave errors up to 36 meters near the surface of Earth.
+* `conformal2geodetic()`, `isometric2geodetic()`, `geodetic2rectifying()` and `rectifying2geodetic()`:
+  errors for flat planets, up to 2 km for Saturn. The rectifying latitudes of Saturn are still off by
+  up to 1 meter.
+* `azel2radec()` and `radec2azel()` without Astropy: wrong results for an observer exactly at a pole, and
+  sometimes NaN for the zenith.
+* Latitudes of 90 degrees in float32 gave -90 degrees, or about -1000 for `geodetic2isometric()`.
+* `spherical2geodetic()`: integer overflow for int32 input. `geodetic2spherical()`: errors of
+  centimeters within a meter of the poles.
+* Time strings with a UTC offset, or not in ISO 8601 format, work with Astropy too.
+* A missing time (NaT) in pandas times with a time zone, in a list, or by itself gives NaN.
+* `ecef2eci()` accepts pandas and xarray positions with Astropy.
+* `datetime2sidereal()` accepts an array of times without Astropy.
+* Lists are accepted by the latitude functions in radians, the NED, NWU, SEZ and DCA functions, `enu2aer()`, `geoc2geod()`,
   `datetime2sidereal()` and the n-vector distances. They gave a `TypeError`.
 * The command-line interface works with Python 3.9.
 * Missing times (NaT) give NaN with older versions of Astropy too.

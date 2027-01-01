@@ -17,12 +17,12 @@ from .mathfun import (
     cos,
     degrees,
     exp,
+    hypot,
     inf,
     radians,
     sign,
     sin,
     sqrt,
-    tan,
 )
 
 COS_EPS = 1e-9  # tolerance for angles near abs([90, 270])
@@ -43,6 +43,16 @@ __all__ = [
     "geod2geoc",
     "geoc2geod",
 ]
+
+
+def _tan(lat):
+    """Tangent of a latitude. At a pole, pi/2 rounds up in float32, where tan() is negative."""
+
+    return sin(lat) / abs(cos(lat))
+
+
+def _sinh(x):
+    return (exp(x) - exp(-x)) / 2
 
 
 def geoc2geod(
@@ -90,7 +100,7 @@ def geoc2geod(
     geodetic_lat = (
         geocentric_lat
         + (sin(2 * geocentric_lat) / r) * ell.flattening
-        + ((1 / r**2 + 1 / (4 * r)) * sin(4 * geocentric_lat)) * ell.flattening**2
+        + ((1 / r**2 - 1 / (4 * r)) * sin(4 * geocentric_lat)) * ell.flattening**2
     )
 
     return degrees(geodetic_lat) if deg else geodetic_lat
@@ -127,11 +137,12 @@ def geodetic2geocentric(geodetic_lat: FloatLike, alt_m: FloatLike, ell: Ellipsoi
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
     r = rcurve.transverse(geodetic_lat, ell, deg=False)
-    geocentric_lat = atan((1 - ell.eccentricity**2 * (r / (r + alt_m))) * tan(geodetic_lat))
+    geocentric_lat = atan((1 - ell.eccentricity**2 * (r / (r + alt_m))) * _tan(geodetic_lat))
 
     return degrees(geocentric_lat) if deg else geocentric_lat
 
@@ -170,6 +181,7 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
 
     ell = resolve_ellipsoid(ell)
 
+    (geocentric_lat,) = sequence2array(geocentric_lat)
     if deg:
         geocentric_lat = radians(geocentric_lat)
 
@@ -178,7 +190,7 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
     geodetic_lat = geocentric_lat
     for _ in range(8):
         r = rcurve.transverse(geodetic_lat, ell, deg=False)
-        geodetic_lat = atan(tan(geocentric_lat) / (1 - ell.eccentricity**2 * (r / (r + alt_m))))
+        geodetic_lat = atan(_tan(geocentric_lat) / (1 - ell.eccentricity**2 * (r / (r + alt_m))))
 
     return degrees(geodetic_lat) if deg else geodetic_lat
 
@@ -218,12 +230,13 @@ def geodetic2isometric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
     e = ell.eccentricity
 
-    isometric_lat = asinh(tan(geodetic_lat)) - e * atanh(e * sin(geodetic_lat))
+    isometric_lat = asinh(_tan(geodetic_lat)) - e * atanh(e * sin(geodetic_lat))
     # same results
     # a1 = e * sin(geodetic_lat)
     # y = (1 - a1) / (1 + a1)
@@ -232,7 +245,9 @@ def geodetic2isometric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
     # isometric_lat = log(tan(a2)) + e/2 * log((1-e*sin(geodetic_lat)) / (1+e*sin(geodetic_lat)))
 
     coslat = cos(geodetic_lat)
-    i = abs(coslat) <= COS_EPS
+    # a float32 pole is off by more, but less than the step to the next float32
+    single = getattr(getattr(coslat, "dtype", None), "itemsize", 8) < 8
+    i = abs(coslat) <= (1e-7 if single else COS_EPS)
 
     try:
         isometric_lat[i] = sign(geodetic_lat[i]) * inf  # type: ignore[index]
@@ -272,6 +287,7 @@ def isometric2geodetic(isometric_lat: FloatLike, ell: Ellipsoid | None = None, d
       Professional Paper 1395, eqs. 3-5 and 3-9. https://doi.org/10.3133/pp1395
     """
 
+    (isometric_lat,) = sequence2array(isometric_lat)
     if deg:
         isometric_lat = radians(isometric_lat)
 
@@ -305,26 +321,28 @@ def conformal2geodetic(conformal_lat: FloatLike, ell: Ellipsoid | None = None, d
     ----------
     * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
       Professional Paper 1395, eq. 3-5. https://doi.org/10.3133/pp1395
+    * Karney, C. F. F. (2011). Transverse Mercator with an accuracy of a few nanometers. Journal of
+      Geodesy 85, 475-485. https://doi.org/10.1007/s00190-011-0445-3
     """
 
     ell = resolve_ellipsoid(ell)
 
+    (conformal_lat,) = sequence2array(conformal_lat)
     if deg:
         conformal_lat = radians(conformal_lat)
 
+    # Newton's method for the tangent of geodetic latitude. Karney (2011), eqs. 7 to 9 and 19 to 21
     e = ell.eccentricity
-    f1 = e**2 / 2 + 5 * e**4 / 24 + e**6 / 12 + 13 * e**8 / 360
-    f2 = 7 * e**4 / 48 + 29 * e**6 / 240 + 811 * e**8 / 11520
-    f3 = 7 * e**6 / 120 + 81 * e**8 / 1120
-    f4 = 4279 * e**8 / 161280
+    flat = 1 - e**2
+    target = _tan(conformal_lat)
+    t = target / flat
+    for _ in range(5):
+        secant = hypot(1, t)
+        sigma = _sinh(e * atanh(e * t / secant))
+        now = t * hypot(1, sigma) - sigma * secant
+        t = t + (target - now) / hypot(1, now) * (1 + flat * t**2) / (flat * secant)
 
-    geodetic_lat = (
-        conformal_lat
-        + f1 * sin(2 * conformal_lat)
-        + f2 * sin(4 * conformal_lat)
-        + f3 * sin(6 * conformal_lat)
-        + f4 * sin(8 * conformal_lat)
-    )
+    geodetic_lat = atan(t)
 
     return degrees(geodetic_lat) if deg else geodetic_lat
 
@@ -357,6 +375,7 @@ def geodetic2conformal(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -398,27 +417,18 @@ def geodetic2rectifying(
     References
     ----------
     * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
-      Professional Paper 1395, eq. 3-23. https://doi.org/10.3133/pp1395
+      Professional Paper 1395, eq. 3-23, with more terms here. https://doi.org/10.3133/pp1395
+    * Karney, C. F. F. (2024). On auxiliary latitudes. Survey Review 56, 165-180.
+      https://doi.org/10.1080/00396265.2023.2217604
     """
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
-    n = ell.thirdflattening
-    f1 = 3 * n / 2 - 9 * n**3 / 16
-    f2 = 15 * n**2 / 16 - 15 * n**4 / 32
-    f3 = 35 * n**3 / 48
-    f4 = 315 * n**4 / 512
-
-    rectifying_lat = (
-        geodetic_lat
-        - f1 * sin(2 * geodetic_lat)
-        + f2 * sin(4 * geodetic_lat)
-        - f3 * sin(6 * geodetic_lat)
-        + f4 * sin(8 * geodetic_lat)
-    )
+    rectifying_lat = _sine_series(geodetic_lat, _GEODETIC2RECTIFYING, ell)
 
     return degrees(rectifying_lat) if deg else rectifying_lat
 
@@ -446,34 +456,41 @@ def rectifying2geodetic(rectifying_lat: FloatLike, ell: Ellipsoid | None = None,
     References
     ----------
     * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
-      Professional Paper 1395, eq. 3-26. https://doi.org/10.3133/pp1395
+      Professional Paper 1395, eq. 3-26, with more terms here. https://doi.org/10.3133/pp1395
+    * Karney, C. F. F. (2024). On auxiliary latitudes. Survey Review 56, 165-180.
+      https://doi.org/10.1080/00396265.2023.2217604
     """
 
     ell = resolve_ellipsoid(ell)
 
+    (rectifying_lat,) = sequence2array(rectifying_lat)
     if deg:
         rectifying_lat = radians(rectifying_lat)
 
-    n = ell.thirdflattening
-    f1 = 3 * n / 2 - 27 * n**3 / 32
-    f2 = 21 * n**2 / 16 - 55 * n**4 / 32
-    f3 = 151 * n**3 / 96
-    f4 = 1097 * n**4 / 512
-
-    geodetic_lat = (
-        rectifying_lat
-        + f1 * sin(2 * rectifying_lat)
-        + f2 * sin(4 * rectifying_lat)
-        + f3 * sin(6 * rectifying_lat)
-        + f4 * sin(8 * rectifying_lat)
-    )
+    geodetic_lat = _sine_series(rectifying_lat, _RECTIFYING2GEODETIC, ell)
 
     return degrees(geodetic_lat) if deg else geodetic_lat
 
 
-# %% authalic
+# %% rectifying and authalic
 # Coefficients of sin(2k * latitude): rows are k = 1..6, and columns are the powers k..6 of the
 # third flattening
+_GEODETIC2RECTIFYING = (
+    (-3 / 2, 0, 9 / 16, 0, -3 / 32, 0),
+    (15 / 16, 0, -15 / 32, 0, 135 / 2048),
+    (-35 / 48, 0, 105 / 256, 0),
+    (315 / 512, 0, -189 / 512),
+    (-693 / 1280, 0),
+    (1001 / 2048,),
+)
+_RECTIFYING2GEODETIC = (
+    (3 / 2, 0, -27 / 32, 0, 269 / 512, 0),
+    (21 / 16, 0, -55 / 32, 0, 6759 / 4096),
+    (151 / 96, 0, -417 / 128, 0),
+    (1097 / 512, 0, -15543 / 2560),
+    (8011 / 2560, 0),
+    (293393 / 61440,),
+)
 _GEODETIC2AUTHALIC = (
     (-4 / 3, -4 / 45, 88 / 315, 538 / 4725, 20824 / 467775, -44732 / 2837835),
     (34 / 45, 8 / 105, -2482 / 14175, -37192 / 467775, -12467764 / 212837625),
@@ -537,6 +554,7 @@ def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -576,6 +594,7 @@ def authalic2geodetic(authalic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     ell = resolve_ellipsoid(ell)
 
+    (authalic_lat,) = sequence2array(authalic_lat)
     if deg:
         authalic_lat = radians(authalic_lat)
 
@@ -613,10 +632,11 @@ def geodetic2parametric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, d
 
     ell = resolve_ellipsoid(ell)
 
+    (geodetic_lat,) = sequence2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
-    parametric_lat = atan(sqrt(1 - (ell.eccentricity) ** 2) * tan(geodetic_lat))
+    parametric_lat = atan(sqrt(1 - (ell.eccentricity) ** 2) * _tan(geodetic_lat))
 
     return degrees(parametric_lat) if deg else parametric_lat
 
@@ -649,9 +669,10 @@ def parametric2geodetic(parametric_lat: FloatLike, ell: Ellipsoid | None = None,
 
     ell = resolve_ellipsoid(ell)
 
+    (parametric_lat,) = sequence2array(parametric_lat)
     if deg:
         parametric_lat = radians(parametric_lat)
 
-    geodetic_lat = atan(tan(parametric_lat) / sqrt(1 - (ell.eccentricity) ** 2))
+    geodetic_lat = atan(_tan(parametric_lat) / sqrt(1 - (ell.eccentricity) ** 2))
 
     return degrees(geodetic_lat) if deg else geodetic_lat

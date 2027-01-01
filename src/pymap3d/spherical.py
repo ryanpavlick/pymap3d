@@ -9,7 +9,8 @@ from __future__ import annotations
 from ._typing import FloatLike
 
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
-from .mathfun import asin, atan2, cube_root, degrees, hypot, power, radians, sin, sqrt
+from .utils import sequence2array
+from .mathfun import atan2, cos, cube_root, degrees, hypot, power, radians, sin, sqrt
 
 __all__ = [
     "geodetic2spherical",
@@ -67,7 +68,7 @@ def geodetic2spherical(
 
     # Pre-compute to avoid repeated trigonometric functions
     sinlat = sin(lat)
-    coslat = sqrt(1 - sinlat**2)
+    coslat = cos(lat)
 
     # radius of curvature of the prime vertical section
     N = ell.semimajor_axis**2 / hypot(
@@ -80,7 +81,7 @@ def geodetic2spherical(
     xy_projection = (alt + N) * coslat
     z_cartesian = (alt + (1 - ell.eccentricity**2) * N) * sinlat
     radius = hypot(xy_projection, z_cartesian)
-    slat = asin(z_cartesian / radius)
+    slat = atan2(z_cartesian, xy_projection)
 
     if deg:
         slat = degrees(slat)
@@ -136,8 +137,10 @@ def spherical2geodetic(
 
     # Pre-compute to avoid repeated trigonometric functions
     sinlat = sin(lat)
-    coslat = sqrt(1 - sinlat**2)
+    coslat = cos(lat)
 
+    (radius,) = sequence2array(radius)
+    radius = 1.0 * radius  # int32 would overflow when squared
     Z = radius * sinlat
     p_0 = power(radius, 2) * coslat**2 / ell.semimajor_axis**2
     q_0 = (1 - ell.eccentricity**2) / ell.semimajor_axis**2 * Z**2

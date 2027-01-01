@@ -43,7 +43,13 @@ def str2dt(time):
 
     # pandas, xarray
     if hasattr(time, "to_numpy"):
-        time = time.to_numpy()[()]  # 0-D array to scalar
+        time = time.to_numpy()
+
+    # 0-D array to scalar
+    if getattr(time, "shape", None) == ():
+        time = time[()]
+        if isinstance(time, (datetime, str)):
+            return str2dt(time)
 
     if time.dtype.kind == "M":
         # NumPy converts to datetime only from microseconds; nanoseconds would become int
@@ -85,11 +91,30 @@ def times2array(time):
     for t in time.flat:
         if not isinstance(t, (datetime, str, numpy.datetime64)):
             raise TypeError(f"expected a time, but got {t!r}")
-        t = str2dt(t)
+        # the missing time of pandas is a datetime that isn't equal to itself
+        t = None if t != t else str2dt(t)
         # None is from NaT
         utc.append(None if t is None else ensure_utc(t).replace(tzinfo=None))
 
     return numpy.array(utc, dtype="datetime64[us]").reshape(time.shape)
+
+
+def single_time(time):
+    """
+    Strings to datetime, for Astropy, which reads few formats and no UTC offsets. Those that only
+    Astropy reads, such as day of year, are unchanged, as are other types.
+    """
+
+    if getattr(time, "shape", None) == () and hasattr(time, "dtype"):
+        time = time[()]
+
+    if isinstance(time, str):
+        try:
+            return str2dt(time)
+        except ValueError:
+            pass
+
+    return time
 
 
 def _parse(time: str) -> datetime:

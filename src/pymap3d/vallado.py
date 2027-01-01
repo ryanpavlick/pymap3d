@@ -20,7 +20,7 @@ from .earth_orientation import (
     transpose3,
     ut1_tt_juliandate,
 )
-from .mathfun import asin, atan2, cos, degrees, hypot, radians, sin
+from .mathfun import atan2, cos, degrees, hypot, radians, sin
 from .timeconv import str2dt, times2array
 from .utils import sequence2array
 
@@ -108,13 +108,15 @@ def azel2radec(
     el = radians(el_deg)
     lat = radians(lat_deg)
     lon = radians(lon_deg)
-    # %% Vallado "algorithm 28" p 268
-    dec = asin(sin(el) * sin(lat) + cos(el) * cos(lat) * cos(az))
+    # %% Vallado "algorithm 28" p 268, as components of a unit vector: along the Earth's axis, toward
+    # the observer's meridian, and east. Unlike asin() and dividing by cos(lat), this works for an
+    # observer at a pole, and can't give NaN from rounding.
+    east, north, up = cos(el) * sin(az), cos(el) * cos(az), sin(el)
+    axis = up * sin(lat) + north * cos(lat)
+    meridian = up * cos(lat) - north * sin(lat)
 
-    lha = atan2(
-        -(sin(az) * cos(el)) / cos(dec),
-        (sin(el) - sin(lat) * sin(dec)) / (cos(dec) * cos(lat)),
-    )
+    dec = atan2(axis, hypot(meridian, east))
+    lha = atan2(-east, meridian)
 
     gst, matrix = _sidereal(time, delta_ut1)
     lst = gst + lon
@@ -182,12 +184,12 @@ def radec2azel(
     lst = gst + lon
     # %% Eq. 4-11 p. 267 LOCAL HOUR ANGLE
     lha = lst - ra
-    # %% #Eq. 4-12 p. 267
-    el = asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(lha))
-    # %% combine Eq. 4-13 and 4-14 p. 268
-    az = atan2(
-        -sin(lha) * cos(dec) / cos(el),
-        (sin(dec) - sin(el) * sin(lat)) / (cos(el) * cos(lat)),
-    )
+    # %% Eqs. 4-12 to 4-14 pp. 267-268, as components of a unit vector, which works at the poles too
+    up = sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(lha)
+    north = cos(lat) * sin(dec) - sin(lat) * cos(dec) * cos(lha)
+    east = -cos(dec) * sin(lha)
+
+    el = atan2(up, hypot(north, east))
+    az = atan2(east, north)
 
     return degrees(az) % 360.0, degrees(el)

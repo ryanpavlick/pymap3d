@@ -105,7 +105,8 @@ def lookAtSpheroid(
     u, v, w = enu2uvw(e, n, u, lat0, lon0, deg=deg)
     x, y, z = geodetic2ecef(lat0, lon0, h0, ell=ell, deg=deg)
 
-    d, found = _meet_ellipsoid(*_floats(x, y, z, u, v, w), ell.semimajor_axis, ell.semiminor_axis)
+    x, y, z, u, v, w = _floats(x, y, z, u, v, w)
+    d, found = _meet_ellipsoid(x, y, z, u, v, w, ell.semimajor_axis, ell.semiminor_axis)
     # NaN if the line of sight does not point towards Earth
     (d,) = unwrap_scalar(_where(found, d, nan))
 

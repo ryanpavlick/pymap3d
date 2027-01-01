@@ -1,0 +1,175 @@
+"""Bugs found by reviewing all of the code"""
+
+from datetime import datetime, timedelta, timezone
+from math import isnan
+
+import pytest
+from pytest import approx
+
+import pymap3d as pm
+
+T = datetime(2024, 5, 6, 7, 8, 9)
+ENGINES = [True, False]
+
+
+@pytest.fixture(params=ENGINES, ids=["internal", "astropy"])
+def internal(request):
+    if not request.param:
+        pytest.importorskip("astropy")
+    return request.param
+
+
+@pytest.mark.parametrize("alt", [0, 1e6, 2e7])
+def test_geoc2geod(alt):
+    for lat in range(-90, 91, 5):
+        spherical, _, radius = pm.geodetic2spherical(lat, 0, alt)
+        assert pm.geoc2geod(spherical, radius) == approx(lat, abs=3e-6)
+
+
+@pytest.mark.parametrize("name", ["wgs84", "mars", "jupiter", "saturn"])
+def test_latitude_round_trip(name):
+    ell = pm.Ellipsoid.from_name(name)
+
+    for lat in (-90, -89.99, -60, -1, 0, 30, 45, 75, 89.9999, 90):
+        assert pm.conformal2geodetic(pm.geodetic2conformal(lat, ell), ell) == approx(lat, abs=1e-9)
+        assert pm.isometric2geodetic(pm.geodetic2isometric(lat, ell), ell) == approx(lat, abs=1e-9)
+        assert pm.rectifying2geodetic(pm.geodetic2rectifying(lat, ell), ell) == approx(
+            lat, abs=2e-6
+        )
+
+
+@pytest.mark.parametrize("name", ["wgs84", "saturn"])
+def test_rectifying_is_meridian_distance(name):
+    ell = pm.Ellipsoid.from_name(name)
+
+    def distance(lat, n=2000):
+        # Simpson's rule
+        step = lat / n
+        values = [pm.meridian(i * step, ell) for i in range(n + 1)]
+        return (values[0] + values[-1] + 4 * sum(values[1:-1:2]) + 2 * sum(values[2:-1:2])) * step
+
+    for lat in (10, 40, 70):
+        expected = 90 * distance(lat) / distance(90)
+        assert pm.geodetic2rectifying(lat, ell) == approx(expected, abs=2e-6)
+
+
+def test_float32_pole():
+    np = pytest.importorskip("numpy")
+
+    for lat in (np.float32(90), np.float32(-90), np.array([90, -90, 45], dtype=np.float32)):
+        for func in (
+            pm.geodetic2parametric,
+            pm.parametric2geodetic,
+            pm.conformal2geodetic,
+            pm.geodetic2conformal,
+            lambda v: pm.geodetic2geocentric(v, 0),
+            lambda v: pm.geocentric2geodetic(v, 0),
+        ):
+            assert func(lat) == approx(func(np.float64(lat)), abs=1e-3)
+        np.testing.assert_allclose(
+            pm.geodetic2isometric(lat), pm.geodetic2isometric(np.float64(lat)), rtol=1e-5
+        )
+
+
+def test_latitude_lists():
+    np = pytest.importorskip("numpy")
+
+    for func in (
+        pm.geodetic2isometric,
+        pm.isometric2geodetic,
+        pm.geodetic2conformal,
+        pm.conformal2geodetic,
+        pm.geodetic2rectifying,
+        pm.rectifying2geodetic,
+        pm.geodetic2authalic,
+        pm.authalic2geodetic,
+        pm.geodetic2parametric,
+        pm.parametric2geodetic,
+    ):
+        np.testing.assert_array_equal(
+            func([0.1, 0.2], deg=False), func(np.array([0.1, 0.2]), deg=False)
+        )
+
+
+def test_spherical():
+    np = pytest.importorskip("numpy")
+
+    radius = np.array([6400000, 6500000])
+    expected = pm.spherical2geodetic(np.array([10, 20]), 0, radius)
+    out = pm.spherical2geodetic(np.array([10, 20], np.int32), 0, radius.astype(np.int32))
+    for a, b in zip(out, expected):
+        assert a == approx(b)
+
+    assert pm.geodetic2spherical(90 - 1e-7, 0, 0)[0] == approx(90 - 1e-7, abs=1e-9)
+
+
+@pytest.mark.parametrize("lat", [90, -90])
+def test_observer_at_pole(lat, internal):
+    """the same as very close to the pole"""
+
+    near = lat * (1 - 1e-9)
+    for func in (pm.azel2radec, pm.radec2azel):
+        out = func(30, 40, lat, 20, T, force_non_astropy=internal)
+        assert out == approx(func(30, 40, near, 20, T, force_non_astropy=internal), abs=1e-5)
+
+
+def test_zenith():
+    lat, lon = -30.648291030163413, 103.83433323422554
+    ra, dec = pm.azel2radec(10, 90, lat, lon, T, force_non_astropy=True)
+
+    assert pm.radec2azel(ra, dec, lat, lon, T, force_non_astropy=True)[1] == approx(90, abs=1e-6)
+
+
+def test_string_with_offset(internal):
+    text = "2020-01-01T05:00:00+05:00"
+    aware = datetime(2020, 1, 1, 5, tzinfo=timezone(timedelta(hours=5)))
+
+    for func, args in (
+        (pm.azel2radec, (30, 40, 50, 60)),
+        (pm.radec2azel, (30, 40, 50, 60)),
+        (pm.eci2ecef, (7e6, 1e6, 2e6)),
+        (pm.ecef2teme, (7e6, 1e6, 2e6)),
+        (pm.eci2ecef_state, (7e6, 1e6, 2e6, 1e3, 2e3, 3e3)),
+        (pm.datetime2sidereal, (0.1,)),
+    ):
+        args = (text, *args) if func is pm.datetime2sidereal else (*args, text)
+        out = func(*args, force_non_astropy=internal)
+        args = tuple(aware if v is text else v for v in args)
+        assert out == approx(func(*args, force_non_astropy=internal), rel=1e-12)
+
+
+def test_missing_time(internal):
+    pd = pytest.importorskip("pandas")
+
+    times = pd.Series(pd.to_datetime(["2020-01-01T05:00+05:00", None]))
+    for time in (times, list(times)):
+        x = pm.eci2ecef(7e6, 0, 0, time, force_non_astropy=internal)[0]
+        t = datetime(2020, 1, 1)
+        assert x[0] == approx(pm.eci2ecef(7e6, 0, 0, t, force_non_astropy=internal)[0])
+        assert isnan(x[1])
+
+    assert isnan(pm.eci2ecef(7e6, 0, 0, pd.NaT, force_non_astropy=internal)[0])
+
+
+@pytest.mark.parametrize("name", ["eci2ecef", "ecef2eci", "teme2ecef", "ecef2teme"])
+def test_position_types(name, internal):
+    np = pytest.importorskip("numpy")
+    pd = pytest.importorskip("pandas")
+
+    v = np.array([6.4e6, 7e6])
+    for state in (False, True):
+        func = getattr(pm, name + "_state" * state)
+        rest = (1.0, 2.0, 3.0) if state else ()
+        expected = func(v, v, 0.0, *rest, T, force_non_astropy=internal)
+        for kind in (list, pd.Series):
+            out = func(kind(v), kind(v), 0.0, *rest, T, force_non_astropy=internal)
+            np.testing.assert_allclose(out, expected, rtol=1e-14)
+
+
+def test_sidereal_array(internal):
+    np = pytest.importorskip("numpy")
+
+    times = np.array([T, T + timedelta(hours=1)])
+    out = pm.datetime2sidereal(times, 0.1, force_non_astropy=internal)
+    expected = [pm.datetime2sidereal(t, 0.1, force_non_astropy=internal) for t in times]
+    assert list(out) == approx(expected)

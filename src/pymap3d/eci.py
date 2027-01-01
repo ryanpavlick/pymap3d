@@ -23,7 +23,7 @@ from .earth_orientation import (
     transpose3,
     warn_eop_ignored,
 )
-from .timeconv import str2dt, times2array
+from .timeconv import single_time, str2dt, times2array
 from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
@@ -452,7 +452,7 @@ def eci2ecef_state_astropy(x, y, z, vx, vy, vz, t: TimesLike) -> tuple:
     from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
     # Astropy requires position and velocity of the same shape
-    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    x, y, z, vx, vy, vz = match_shapes(*sequence2array(x, y, z, vx, vy, vz))
     t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
 
     gcrs = GCRS(
@@ -607,7 +607,7 @@ def ecef2eci_state_astropy(x, y, z, vx, vy, vz, t: TimesLike) -> tuple:
     from astropy.coordinates import GCRS, ITRS, CartesianDifferential, CartesianRepresentation
 
     # Astropy requires position and velocity of the same shape
-    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    x, y, z, vx, vy, vz = match_shapes(*sequence2array(x, y, z, vx, vy, vz))
     t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
 
     itrs = ITRS(
@@ -1128,7 +1128,7 @@ def _teme_state_astropy(x, y, z, vx, vy, vz, t: TimesLike, *, inverse: bool) -> 
     source, target = (ITRS, TEME) if inverse else (TEME, ITRS)
 
     # Astropy requires position and velocity of the same shape
-    x, y, z, vx, vy, vz = match_shapes(x, y, z, vx, vy, vz)
+    x, y, z, vx, vy, vz = match_shapes(*sequence2array(x, y, z, vx, vy, vz))
     t, x, y, z, vx, vy, vz = _match_times(t, x, y, z, vx, vy, vz)
 
     velocity = CartesianDifferential(vx * u.m / u.s, vy * u.m / u.s, vz * u.m / u.s)
@@ -1151,8 +1151,12 @@ def _match_times(time, *values) -> tuple:
     Values are NaN where the time is missing (NaT).
     """
 
+    values = sequence2array(*values)
     times = times2array(time)
     if times is None:
+        time = single_time(time)
+        if time != time:  # missing
+            return datetime(2000, 1, 1), *(v * float("nan") for v in values)
         return time, *values
 
     times, *expanded = numpy.broadcast_arrays(times, *values)
