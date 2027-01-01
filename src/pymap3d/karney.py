@@ -527,9 +527,10 @@ class _Geodesic:
 
         salp2 = salp0 / cbet2 if cbet2 != cbet1 else salp1
         calp2 = (
-            sqrt((calp1 * cbet1) ** 2 +
-                 ((cbet2 - cbet1) * (cbet1 + cbet2) if cbet1 < -sbet1
-                  else (sbet1 - sbet2) * (sbet1 + sbet2))) / cbet2
+            # rounding can make the sum negative. The order of max() keeps NaN.
+            sqrt(max((calp1 * cbet1) ** 2 +
+                     ((cbet2 - cbet1) * (cbet1 + cbet2) if cbet1 < -sbet1
+                      else (sbet1 - sbet2) * (sbet1 + sbet2)), 0.0)) / cbet2
             if cbet2 != cbet1 or abs(sbet2) != -sbet1
             else abs(calp1))
 

@@ -265,3 +265,142 @@ def test_eci2aer_ellipsoid():
 
     eci = pm.aer2eci(*aer, 10, 20, 30, T, ell)
     assert pm.eci2aer(*eci, 10, 20, 30, T, ell) == approx(aer, rel=1e-6)
+
+
+def test_vdist_mixed_radians():
+    np = pytest.importorskip("numpy")
+
+    lat = np.array([0.3, 0.4])
+    expected = pm.vincenty.vdist(np.array([0.1, 0.1]), 0.2, lat, 0.5, deg=False)
+    for a, b in ((0.1, lat), (0.1, [0.3, 0.4])):
+        np.testing.assert_allclose(pm.vincenty.vdist(a, 0.2, b, 0.5, deg=False), expected)
+    pm.vincenty.vdist(lat, 0.2, 0.1, 0.5, deg=False)
+    with pytest.raises(ValueError):
+        pm.vincenty.vdist(0.1, 0.2, np.array([0.3, 2]), 0.5, deg=False)
+
+
+def test_vreckon_float32():
+    """must end, although rounding keeps the iteration from settling"""
+
+    np = pytest.importorskip("numpy")
+
+    rng = np.random.default_rng(0)
+    args = [rng.uniform(a, b, 20000) for a, b in ((-90, 90), (-180, 180), (1, 1e7), (0, 360))]
+    lat, _ = pm.vincenty.vreckon(*(v.astype(np.float32) for v in args))
+    np.testing.assert_allclose(lat, pm.vincenty.vreckon(*args)[0], atol=1e-2)
+
+
+def test_direct_shapes():
+    pytest.importorskip("numpy")
+
+    for func in (pm.vincenty.vreckon, pm.lox.loxodrome_direct):
+        lat, lon = func(10, [20, 30], 1e5, 50)
+        assert lat.shape == lon.shape == (2,)
+
+
+def test_loxodrome_unit_ellipsoid():
+    earth = pm.Ellipsoid.from_name("wgs84")
+    a = earth.semimajor_axis
+    unit = pm.Ellipsoid(1, earth.semiminor_axis / a)
+
+    for lat2 in (10, 10.0001, 60):
+        dist, az = pm.lox.loxodrome_inverse(10, 20, lat2, 80, earth)
+        assert pm.lox.loxodrome_inverse(10, 20, lat2, 80, unit) == approx((dist / a, az), rel=1e-9)
+        assert pm.lox.loxodrome_direct(10, 20, dist / a, az, unit) == approx((lat2, 80), rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "lat1, lat2, dlon, dist", [(89.9992, 89.99995, 40, 86.385), (89.9995, 89.99995, 40, 52.522)]
+)
+def test_loxodrome_near_pole(lat1, lat2, dlon, dist):
+    """reference: numerical integration of isometric latitude"""
+
+    out, az = pm.lox.loxodrome_inverse(lat1, 0, lat2, dlon)
+    assert out == approx(dist, abs=1e-3)
+    assert pm.lox.loxodrome_direct(lat1, 0, out, az) == approx((lat2, dlon), abs=1e-5)
+
+
+def test_loxodrome_poles():
+    inverse, direct = pm.lox.loxodrome_inverse, pm.lox.loxodrome_direct
+    quarter = pm.meridian_dist(90) if hasattr(pm, "meridian_dist") else pm.lox.meridian_dist(90)
+
+    # over the pole, and from the pole
+    assert direct(89, 0, 500e3, 0) == approx((86.523439, 180), abs=1e-6)
+    assert direct(90, 10, 500e3, 180) == approx((85.523391, 10), abs=1e-6)
+    assert direct(0, 10, quarter, 0) == approx((90, 10), abs=1e-6)
+    assert isnan(direct(89, 0, 500e3, 45)[1])
+    # the same point
+    assert inverse(90, 0, 90, 50)[0] == approx(0, abs=1e-6)
+    assert inverse(80, 5, 90, 50)[1] == approx(0, abs=1e-6)
+
+
+def test_loxodrome_azimuth_range():
+    for lon in (-0.2, 0.5):
+        az = pm.lox.loxodrome_inverse(0.1, 0.2, 0.3, lon, deg=False)[1]
+        assert 0 <= az < 6.2832
+
+
+def test_radian_lists():
+    np = pytest.importorskip("numpy")
+
+    for func, n in (
+        (pm.lox.departure, 3),
+        (pm.lox.meanm, 2),
+        (pm.lox.meridian_arc, 2),
+        (pm.lox.loxodrome_direct, 4),
+        (pm.haversine.anglesep_meeus, 4),
+        (pm.haversine.anglesep, 4),
+    ):
+        args = [[0.1 * i + 0.1, 0.15 * i + 0.2] for i in range(n)]
+        expected = func(*(np.array(v) for v in args), deg=False)
+        np.testing.assert_array_equal(func(*args, deg=False), expected)
+
+
+def test_areaquad_all_around():
+    full = pm.areaquad(-90, 0, 90, 360)
+
+    for lon in range(-180, 181):
+        for lon1 in (lon + 0.18, lon * 1.01):
+            assert pm.areaquad(-90, lon1, 90, lon1 + 360) == approx(full)
+            west, east = (pm.mathfun.radians(v) for v in (lon1, lon1 + 360))
+            half = pm.mathfun.radians(90)
+            assert pm.areaquad(-half, west, half, east, deg=False) == approx(full)
+    assert pm.areaquad(0, 10, 10, 10) == 0
+    assert pm.areaquad(0, 170, 10, -170) == approx(pm.areaquad(0, 0, 10, 20))
+
+
+def test_scxsc_very_large_circle():
+    """results must be on both circles, in either order"""
+
+    ell = pm.Ellipsoid.from_name("saturn")
+    first = (0.989626, 10.144663, 169140205.769288)
+    second = (27.659984, -75.477096, 97444488.07557)
+
+    lat, lon = pm.scxsc(*first, *second, ell)
+    for circle in (first, second):
+        for la, lo in zip(lat, lon):
+            dist = pm.karney.geodesic_inverse(la, lo, *circle[:2], ell=ell)[0]
+            assert dist == approx(circle[2], abs=1e-3)
+    other = pm.scxsc(*second, *first, ell)
+    assert list(other[0]) == approx(list(lat)[::-1])
+
+
+def test_geodesic_inverse_rounding():
+    args = (-60.053064347668, 0, -60.05306434766799, 1e-9)
+    assert pm.karney.geodesic_inverse(*args)[0] == approx(5.57e-5, rel=1e-2)
+
+    np = pytest.importorskip("numpy")
+    dist = pm.karney.geodesic_inverse(*(np.array([v, v]) for v in args))[0]
+    assert dist == approx(5.57e-5, rel=1e-2)
+
+
+def test_nvector_precision():
+    assert pm.nvector2geodetic(*pm.geodetic2nvector(89.9999999, 10)) == approx(
+        (89.9999999, 10), abs=1e-12
+    )
+
+    for lat in range(-80, 81, 7):
+        a, b = pm.geodetic2nvector(lat, 11), pm.geodetic2nvector(lat / 3 + 1, 77)
+        pole = pm.nvector._norm3(*pm.nvector._cross3(*a, *b))
+        quarter = pm.nvector_cross_track_distance(*a, *b, *pole, radius=1)
+        assert quarter == approx(1.5707963267948966)

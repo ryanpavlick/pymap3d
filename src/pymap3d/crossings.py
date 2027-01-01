@@ -21,6 +21,8 @@ __all__ = ["gcxgc", "gcxsc", "scxsc"]
 
 # a circle that misses by less than this touches, because of rounding [meters]
 _TOUCH = 1e-6
+# a point that misses by more than this isn't a crossing [meters]
+_WRONG = 1e-3
 # rounding of distances [meters]
 _CLOSE = 1e-8
 # geodesics at a smaller angle than this are the same geodesic [radians]
@@ -283,6 +285,13 @@ def scxsc(
         _where(known, v, 0.0) for v in (lat1, lon1, lat2, lon2, rng1, rng2)
     )
 
+    # Search around the smaller circle if the other goes almost to the opposite side, where the
+    # distance from it may not change steadily along the circle
+    swap = (rng1 > rng2) & (rng1 > 0.9 * half)
+    lat1, lat2 = _where(swap, lat2, lat1), _where(swap, lat1, lat2)
+    lon1, lon2 = _where(swap, lon2, lon1), _where(swap, lon1, lon2)
+    rng1, rng2 = _where(swap, rng2, rng1), _where(swap, rng1, rng2)
+
     between, azim, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell)
     known = known & (between > _TOUCH)
     radius = _mean_radius(ell)
@@ -308,7 +317,11 @@ def scxsc(
         good = good & known
         found.append((_where(good, lat, nan), _where(good, lon, nan)))
 
-    return _pair(found, deg)
+    # left and right are the other way around when looking from the second center
+    first = tuple(_where(swap, b, a) for a, b in zip(*found))
+    second = tuple(_where(swap, a, b) for a, b in zip(*found))
+
+    return _pair([first, second], deg)
 
 
 def _meet(lat1, lon1, azim1, s1, lat2, lon2, azim2, s2, ell: Ellipsoid) -> tuple:
@@ -400,9 +413,9 @@ def _search(miss, case: tuple, start, width, guess, scale) -> tuple:
             active, improve, (x, inside, outside, moved), x, inside, outside, scale, *case
         )
 
-    _, _, lat, lon = miss(x, *case)
+    value, _, lat, lon = miss(x, *case)
 
-    return lat, lon, good, x
+    return lat, lon, good & (abs(value) < _WRONG), x
 
 
 def _only(chosen, func, otherwise: tuple, *args) -> tuple:

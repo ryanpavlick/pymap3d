@@ -58,8 +58,11 @@ def areaquad(
 
     turn = 360.0 if deg else 2 * pi
     width = 1.0 * lon2 - lon1
-    outside = (width < 0) | (width > turn)
+    # rounding of the longitudes must not turn all the way around into nothing, or the reverse
+    rounding = 1e-12 * turn
+    outside = (width < -rounding) | (width > turn + rounding)
     width = width - outside * (width // turn) * turn
+    width = width - (width > turn) * (width - turn) - (width < 0) * width
 
     # differences between the parallels are written so that nearly equal numbers aren't subtracted,
     # to keep precision for small cells

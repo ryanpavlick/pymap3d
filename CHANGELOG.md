@@ -24,6 +24,8 @@ Check these before upgrading from 3.2.0.
   change, because the Earth orientation model is more accurate.
 * A `UserWarning` is given if `delta_ut1`, `xp` or `yp` are passed while Astropy is used, since
   Astropy applies its own values.
+* `loxodrome_inverse()` gives azimuth in [0, 2 pi) with `deg=False`, like [0, 360) in degrees.
+* `vreckon()` and `loxodrome_direct()` give a latitude for each point if only the longitude is an array.
 * `pymap3d.eci.R3()` was removed.
 * The `core` extra requires NumPy 1.21 or newer, and the `full` extra no longer installs xarray.
 
@@ -39,6 +41,10 @@ Check these before upgrading from 3.2.0.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.
+* Quaternion math: `quaternion_multiply()`, `quaternion_divide()`, `quaternion_conjugate()`,
+  `quaternion_inverse()`, `quaternion_norm()`, `quaternion_normalize()`, `quaternion_rotate()` for vectors,
+  and `quaternion_interpolate()` (SLERP); and to and from rotation matrices: `quaternion2matrix()`,
+  `matrix2quaternion()`.
 * Yaw, pitch and roll from a rotation matrix: `matrix2ypr()`.
 * Rotation matrices between ECI and ECEF: `eci2ecef_matrix()`, `ecef2eci_matrix()`.
 * Rotation matrices for local frames, such as `ecef2enu_matrix()`.
@@ -100,6 +106,13 @@ Check these before upgrading from 3.2.0.
 * A missing time (NaT) in pandas times with a time zone, in a list, or by itself gives NaN.
 * `ecef2eci()` accepts pandas and xarray positions with Astropy.
 * `datetime2sidereal()` accepts an array of times without Astropy.
+* `vreckon()`: never ended for some float32 arrays.
+* `loxodrome_direct()`: latitude above 90 degrees for a line over a pole, and infinite longitude for a line
+  from a pole. Latitude now decreases beyond the pole. Longitude is NaN, except due north or south.
+* `loxodrome_inverse()`: NaN azimuth for two points at the same pole.
+* `nvector2geodetic()`: errors of centimeters within a few meters of the poles.
+* Lists are accepted in radians by `departure()`, `meanm()`, `meridian_arc()`, `loxodrome_direct()`,
+  `anglesep()` and `anglesep_meeus()`.
 * Lists are accepted by the latitude functions in radians, the NED, NWU, SEZ and DCA functions, `enu2aer()`, `geoc2geod()`,
   `datetime2sidereal()` and the n-vector distances. They gave a `TypeError`.
 * The command-line interface works with Python 3.9.

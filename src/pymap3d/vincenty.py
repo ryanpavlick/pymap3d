@@ -12,7 +12,7 @@ from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .karney import geodesic_inverse
 from .mathfun import isnan, linspace, degrees, radians, sign, sqrt, atan2, cos, sin, tan, asin, atan
 from math import pi, tau, nan
-from .utils import renamed_keywords, sequence2array
+from .utils import match_shapes, renamed_keywords, sequence2array
 
 try:
     from numpy import asarray, broadcast_arrays, errstate, where
@@ -92,10 +92,10 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
 
         > 0
 
-     10. Azimuths FROM the north pole (either forward starting at the north pole or backward when ending at the north pole) are set to 180 degrees by convention.
-         Azimuths FROM the south pole are set to 0 degrees by convention.
+     10. Azimuths from a pole are those from a point 0.6 millimeters away from it, on the meridian of the longitude given for the pole.
      11. Azimuths agree with the Mapping Toolbox, version 2.2 (R14SP3) to within about a hundred-thousandth of a degree, except when traversing to or from a pole, where the convention for this function is described in (10), and except in the cases noted above in (9).
      12. No warranties; use at your own risk.
+     13. The series is for planets about as flat as Earth. Errors are up to about 200 meters for Jupiter and 1 kilometer for Saturn. Use geodesic_inverse() for these.
 
     References
     ----------
@@ -118,12 +118,9 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
         lat2 = radians(lat2)
         lon2 = radians(lon2)
 
-    try:
-        if (abs(lat1) > pi / 2).any() | (abs(lat2) > pi / 2).any():
-            raise ValueError("Input latitudes must be in [-90, 90] degrees.")
-    except AttributeError:
-        if abs(lat1) > pi / 2 or abs(lat2) > pi / 2:
-            raise ValueError("Input latitudes must be in [-90, 90] degrees.")
+    bad = (abs(lat1) > pi / 2) | (abs(lat2) > pi / 2)
+    if bad.any() if hasattr(bad, "any") else bad:
+        raise ValueError("Input latitudes must be in [-90, 90] degrees.")
 
     # %% nearly antipodal points, where Vincenty's method is slow, inaccurate or fails
     failed = sin(lat1) * sin(lat2) + cos(lat1) * cos(lat2) * cos(lon2 - lon1) < -cos(
@@ -344,13 +341,14 @@ def vreckon(
       2. Error correcting code, polar error corrections, WGS84 ellipsoid parameters, testing, and comments by Michael Kleder.
       3. By convention, when starting at a pole, the longitude of the initial point (otherwise meaningless) determines the longitude line along which to traverse, and hence the longitude of the final point.
       4. The convention noted in (3) above creates a discrepancy with VDIST when the the intial or final point is at a pole. In the VDIST
-         function, when traversing from a pole, the azimuth is  0 when
-         heading away from the south pole and 180 when heading away from the north pole. In contrast, this VRECKON function uses the azimuth as noted in (3) above when traversing away form a pole.
+         function, the azimuth from a pole is that from a point 0.6 mm away from it, on the meridian
+         of the longitude given for the pole. In contrast, this VRECKON function uses the azimuth as noted in (3) above when traversing away form a pole.
       5. In testing, where the traversal subtends no more than 178 degrees, this function correctly inverts the VDIST function to within 0.2 millimeters of distance, 5e-10 degrees of forward azimuth,
          and 5e-10 degrees of reverse azimuth. Precision reduces as test
          points approach antipodal because the precision of VDIST is reduced
-         for nearly antipodal points. (A warning is given by VDIST.)
+         for nearly antipodal points.
       6. Tested but no warranty. Use at your own risk.
+         Errors are up to about 200 meters for Jupiter and 1 kilometer for Saturn, so use geodesic_direct() for these.
       7. Ver 1.0, Michael Kleder, November 2007. Ver 2.0, Joaquim Luis, September 2008
 
     Added ellipsoid and vectorized whenever possible. Also, lon2 is always converted to the [-180
@@ -364,7 +362,7 @@ def vreckon(
       https://doi.org/10.1179/sre.1975.23.176.88
     """
 
-    lat1, lon1, rng, azim = sequence2array(lat1, lon1, rng, azim)
+    lat1, lon1, rng, azim = match_shapes(*sequence2array(lat1, lon1, rng, azim))
 
     try:
         if (rng < 0.0).any():
@@ -428,7 +426,10 @@ def vreckon(
     except AttributeError:
         i = abs(sigma - sigmaP) > 1e-12
 
-    while i:
+    # a few iterations are enough for Earth, but rounding can keep float32 from settling
+    for _ in range(50):
+        if not i:
+            break
         cos2SigmaM = cos(2 * sigma1 + sigma)
         sinSigma = sin(sigma)
         cosSigma = cos(sigma)

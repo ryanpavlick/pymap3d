@@ -11,7 +11,7 @@ The Journal of Navigation, Volume 63, Issue 03, pp 395-417, July 2010.
 from __future__ import annotations
 
 from ._typing import FloatLike
-from .mathfun import acos, asin, atan2, cos, degrees, radians, sin, sqrt
+from .mathfun import acos, atan2, cos, degrees, radians, sin, sqrt
 from .ecef import geodetic2ecef, ecef2geodetic
 from .ellipsoid import Ellipsoid
 from .utils import lists2array
@@ -91,7 +91,8 @@ def nvector2geodetic(n1: FloatLike, n2: FloatLike, n3: FloatLike, deg: bool = Tr
     """
 
     # Compute latitude and longitude from n-vector
-    lat = asin(n3)
+    (n1, n2, n3) = lists2array(n1, n2, n3)
+    lat = atan2(n3, sqrt(n1 * n1 + n2 * n2))
     lon = atan2(n2, n1)
 
     if deg:
@@ -366,7 +367,11 @@ def nvector_cross_track_distance(
     cx, cy, cz = _norm3(cx, cy, cz)
 
     # Signed angular distance from the great circle
-    return radius * asin(_dot3(cx, cy, cz, np_1, np_2, np_3))
+    # unlike asin(), this is accurate for points far from the path
+    sx, sy, sz = _cross3(cx, cy, cz, np_1, np_2, np_3)
+    return radius * atan2(
+        _dot3(cx, cy, cz, np_1, np_2, np_3), sqrt(sx * sx + sy * sy + sz * sz)
+    )
 
 
 def nvector_intersection(

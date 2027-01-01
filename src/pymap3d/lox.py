@@ -7,14 +7,14 @@ try:
 except ImportError:
     pass
 
-from math import pi, tau
+from math import nan, pi, tau
 
 from .mathfun import minimum
 
 from ._typing import FloatLike, NDArray
 
 from . import rcurve, rsphere
-from .ellipsoid import Ellipsoid
+from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .latitude import (
     authalic2geodetic,
     geodetic2authalic,
@@ -22,8 +22,8 @@ from .latitude import (
     geodetic2rectifying,
     rectifying2geodetic,
 )
-from .mathfun import atan2, cos, degrees, hypot, radians, sin, tan
-from .utils import cart2sph, match_shapes, sph2cart, unwrap_scalar
+from .mathfun import atan2, cos, degrees, hypot, inf, radians, sin, tan
+from .utils import cart2sph, lists2array, match_shapes, sph2cart, unwrap_scalar
 
 __all__ = [
     "loxodrome_inverse",
@@ -34,7 +34,8 @@ __all__ = [
     "meanm",
 ]
 
-SMALL_ARC = 100.0  # north-south distance (meters) below which isometric latitude is imprecise
+# north-south distance (meters) for Earth, below which isometric latitude is imprecise
+SMALL_ARC = 100.0
 
 
 def meridian_dist(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True):
@@ -92,6 +93,7 @@ def meridian_arc(
       Professional Paper 1395, eqs. 3-20 to 3-23. https://doi.org/10.3133/pp1395
     """
 
+    lat1, lat2 = lists2array(lat1, lat2)
     if deg:
         lat1, lat2 = radians(lat1), radians(lat2)
 
@@ -114,6 +116,29 @@ def _mean_inverse_parallel(lat1, lat2, ell: Ellipsoid | None):
         + 4 / rcurve.parallel((lat1 + lat2) / 2, ell, False)
         + 1 / rcurve.parallel(lat2, ell, False)
     ) / 6
+
+
+def _is_short(arc, lat1, lat2, ell: Ellipsoid | None):
+    """
+    Where the north-south distance is so short that ``_mean_inverse_parallel()`` is better than the
+    difference of isometric latitudes. It isn't near a pole, where the parallels change quickly.
+    """
+
+    limit = SMALL_ARC / 6378137 * resolve_ellipsoid(ell).semimajor_axis
+    first, second = rcurve.parallel(lat1, ell, False), rcurve.parallel(lat2, ell, False)
+
+    return (arc < limit) & (arc < 0.02 * first) & (arc < 0.02 * second)
+
+
+def _where(condition, yes, no):
+    if getattr(condition, "shape", None) is not None:
+        return where(condition, yes, no)
+
+    return yes if condition else no
+
+
+def _any(condition) -> bool:
+    return bool(condition.any() if hasattr(condition, "any") else condition)
 
 
 def loxodrome_inverse(
@@ -172,29 +197,29 @@ def loxodrome_inverse(
         pass
 
     # compute changes in isometric latitude and longitude between points
-    disolat = geodetic2isometric(lat2, ell, False) - geodetic2isometric(lat1, ell, False)
+    iso1, iso2 = geodetic2isometric(lat1, ell, False), geodetic2isometric(lat2, ell, False)
+    # infinite at the poles
+    same = iso1 == iso2
+    disolat = _where(same, 0.0, iso2) - _where(same, 0.0, iso1)
+
     dlon = lon2 - lon1
-    # take the shorter way around in longitude, including across the 180 degree meridian
+    # the shorter way around, in [-pi, pi]
     dlon = atan2(sin(dlon), cos(dlon))
 
-    # compute azimuth
     az12 = atan2(dlon, disolat)
-
-    # compute distance along loxodromic curve
     arc = meridian_arc(lat2, lat1, deg=False, ell=ell)
-    i = arc < SMALL_ARC
-    try:
-        # avoid 0/0 where the value is replaced below
-        dist = arc / where(i, 1.0, abs(cos(az12)))
-        dist[i] = hypot(arc[i], dlon[i] / _mean_inverse_parallel(lat1[i], lat2[i], ell))  # type: ignore[index]
-    except (NameError, TypeError):
-        if i:
-            dist = hypot(arc, dlon / _mean_inverse_parallel(lat1, lat2, ell))
-        else:
-            dist = arc / abs(cos(az12))
+
+    i = _is_short(arc, lat1, lat2, ell)
+    # the distance between two points at the same pole is zero
+    cosaz = abs(cos(az12))
+    dist = arc / _where(i | (cosaz == 0), 1.0, cosaz)
+    if _any(i):
+        dist = _where(i, hypot(arc, dlon / _mean_inverse_parallel(lat1, lat2, ell)), dist)
+
+    az12 = az12 % tau
 
     if deg:
-        az12 = degrees(az12) % 360.0
+        az12 = degrees(az12)
 
     return unwrap_scalar(dist, az12)
 
@@ -245,10 +270,11 @@ def loxodrome_direct(
     if deg:
         lat1, lon1, a12 = radians(lat1), radians(lon1), radians(a12)
 
+    (a12,) = lists2array(a12)
     a12 = a12 % tau  # type: ignore[operator]
 
     try:
-        lat1, rng, a12 = broadcast_arrays(lat1, rng, a12)
+        lat1, lon1, rng, a12 = broadcast_arrays(lat1, lon1, rng, a12)
         if (abs(lat1) > pi / 2).any():
             raise ValueError("-90 <= latitude <= 90")
         if (rng < 0).any():
@@ -260,27 +286,31 @@ def loxodrome_direct(
             raise ValueError("ground distance must be >= 0")
 
     #   compute rectifying sphere latitude and radius
+    sinaz, cosaz = sin(a12), cos(a12)
+    # compute the new rectifying latitude
     reclat = geodetic2rectifying(lat1, ell, deg=False)
+    reclat2 = reclat + rng / rsphere.rectifying(ell) * cosaz
 
-    # compute the new points
-    cosaz = cos(a12)
-    lat2 = reclat + (rng / rsphere.rectifying(ell)) * cosaz
-    # compute rectifying latitude
-    lat2 = rectifying2geodetic(lat2, ell, False)
-    # transform to geodetic latitude
+    # beyond a pole, latitude decreases again
+    beyond = cos(reclat2) < -1e-9
+    lat2 = atan2(sin(reclat2), abs(cos(reclat2)))
+    lat2 = rectifying2geodetic(lat2, ell, False)  # transform to geodetic latitude
 
-    newiso = geodetic2isometric(lat2, ell, False)
-    # lat1 with the same rounding as lat2, which cancels in the difference
-    iso = geodetic2isometric(rectifying2geodetic(reclat, ell, False), ell, False)
+    # the difference from lat1 would include the small error of the rectifying latitude series
+    iso2 = geodetic2isometric(lat2, ell, False)
+    iso1 = geodetic2isometric(rectifying2geodetic(reclat, ell, False), ell, False)
 
-    dlon = tan(a12) * (newiso - iso)
+    north_south = abs(sinaz) < 1e-9
+    i = _is_short(abs(rng * cosaz), lat1, lat2, ell)
+    at_pole = (abs(iso1) == inf) | (abs(iso2) == inf)
+    special = i | at_pole | beyond | north_south
 
-    i = abs(rng * cosaz) < SMALL_ARC
-    try:
-        dlon[i] = rng[i] * sin(a12[i]) * _mean_inverse_parallel(lat1[i], lat2[i], ell)  # type: ignore[index]
-    except TypeError:
-        if i:
-            dlon = rng * sin(a12) * _mean_inverse_parallel(lat1, lat2, ell)
+    dlon = _where(special, 0.0, tan(a12)) * (_where(special, 0.0, iso2) - _where(special, 0.0, iso1))
+    if _any(i):
+        dlon = _where(i, rng * sinaz * _mean_inverse_parallel(lat1, lat2, ell), dlon)
+    # other lines go around a pole infinitely many times
+    dlon = _where((at_pole | beyond) & ~i, nan, dlon)
+    dlon = _where(north_south, pi * beyond, dlon)
 
     lon2 = lon1 + dlon
 
@@ -323,6 +353,7 @@ def departure(
     * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
       Professional Paper 1395, eq. 4-21. https://doi.org/10.3133/pp1395
     """
+    lon1, lon2, lat = lists2array(lon1, lon2, lat)
     if deg:
         lon1, lon2, lat = radians(lon1), radians(lon2), radians(lat)
 
@@ -365,6 +396,7 @@ def meanm(lat: NDArray, lon: NDArray, ell: Ellipsoid | None = None, deg: bool = 
       Professional Paper 1395, eqs. 3-11 and 3-12. https://doi.org/10.3133/pp1395
     """
 
+    lat, lon = lists2array(lat, lon)
     if deg:
         lat, lon = radians(lat), radians(lon)
 

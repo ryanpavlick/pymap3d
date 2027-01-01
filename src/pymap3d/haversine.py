@@ -4,6 +4,7 @@ Angle between two directions, or between two points on a sphere
 
 from ._astropy import have_astropy
 from ._typing import FloatLike
+from .utils import lists2array
 from .mathfun import asin, cos, degrees, multiply, radians, sin, sqrt
 
 __all__ = ["anglesep", "anglesep_meeus", "haversine"]
@@ -45,6 +46,7 @@ def anglesep_meeus(
       Professional Paper 1395, eq. 5-3a. https://doi.org/10.3133/pp1395
     """
 
+    lon0, lat0, lon1, lat1 = lists2array(lon0, lat0, lon1, lat1)
     if deg:
         lon0 = radians(lon0)
         lat0 = radians(lat0)
@@ -95,6 +97,7 @@ def anglesep(
     except that rounding errors of the latter grow for nearly opposite directions.
     """
 
+    lon0, lat0, lon1, lat1 = lists2array(lon0, lat0, lon1, lat1)
     if deg:
         lon0 = radians(lon0)
         lat0 = radians(lat0)

@@ -130,12 +130,16 @@ def _lambda12(g: _Geodesic, points, salp1, calp1) -> tuple:
     calp2 = np.where(
         same & (np.abs(sbet2) == -sbet1),
         np.abs(calp1),
+        # rounding can make the sum negative
         np.sqrt(
-            (calp1 * cbet1) ** 2
-            + np.where(
-                cbet1 < -sbet1,
-                (cbet2 - cbet1) * (cbet1 + cbet2),
-                (sbet1 - sbet2) * (sbet1 + sbet2),
+            np.maximum(
+                (calp1 * cbet1) ** 2
+                + np.where(
+                    cbet1 < -sbet1,
+                    (cbet2 - cbet1) * (cbet1 + cbet2),
+                    (sbet1 - sbet2) * (sbet1 + sbet2),
+                ),
+                0.0,
             )
         )
         / cbet2,
