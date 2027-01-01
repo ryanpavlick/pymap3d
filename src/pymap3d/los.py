@@ -40,6 +40,7 @@ def lookAtSpheroid(
     tilt,
     ell: Ellipsoid | None = None,
     deg: bool = True,
+    atmosphere: str | tuple[float, float] | None = None,
 ) -> tuple:
     """
     Calculates line-of-sight intersection with Earth (or other ellipsoid) surface from above surface / orbit
@@ -61,6 +62,10 @@ def lookAtSpheroid(
           reference ellipsoid
     deg : bool, optional
           degrees input/output  (False: radians in/out)
+    atmosphere : str or tuple, optional
+          include refraction, which bends the line toward the ground: "optical" for visible light,
+          "radio" for radio and microwaves, or a tuple of the refractivity (refractive index - 1) at
+          zero altitude and its scale height (meters). Neglected if not given.
 
     Results
     -------
@@ -70,7 +75,7 @@ def lookAtSpheroid(
     lon : float
            geodetic longitude where the line-of-sight intersects with the Earth ellipsoid
     d : float
-        slant range (meters) from starting point to intersect point
+        slant range (meters) from starting point to intersect point, in a straight line
 
     Values will be NaN if the line of sight does not intersect. For an observer on the surface, looking
     down, the result is the observer's own position.
@@ -88,6 +93,11 @@ def lookAtSpheroid(
     except AttributeError:
         if h0 < 0:
             raise ValueError("Intersection calculation requires altitude  [0, Infinity)")
+
+    if atmosphere is not None:
+        from .refraction import look_at_spheroid
+
+        return look_at_spheroid(lat0, lon0, h0, az, tilt, atmosphere, ell, deg)
 
     el = tilt - 90.0 if deg else tilt - pi / 2
 

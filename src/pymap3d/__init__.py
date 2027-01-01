@@ -163,6 +163,7 @@ from .rcurve import parallel, meridian, transverse, geocentric_radius, direction
 from .area import areaquad
 from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
 from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
+from .refraction import apparent_elevation, true_elevation
 
 __all__ = [
     "aer2ecef",
@@ -295,6 +296,8 @@ __all__ = [
     "ecef2vnb_matrix",
     "lvlh2ecef_matrix",
     "vnb2ecef_matrix",
+    "apparent_elevation",
+    "true_elevation",
 ]
 
 

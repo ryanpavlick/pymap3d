@@ -243,6 +243,18 @@ def test_tangent_point_near_center(name):
                 assert lowest <= pm.ecef2geodetic(*p, ell)[2] + 1e-9 * a
 
 
+@pytest.mark.parametrize("name", ["wgs84", "jupiter"])
+@pytest.mark.parametrize("difference", [0.01, 0.05, 0.1, 0.3, 1, 10])
+def test_refraction_close_object(name, difference):
+    ell = pm.Ellipsoid.from_name(name)
+    air = "optical" if name == "wgs84" else (1e-4, 27e3)
+
+    for h0 in (0, 1000):
+        for el in range(1, 90):
+            out = pm.apparent_elevation(el, h0, h0 + difference, air, ell)
+            assert out == approx(el, abs=0.01)
+
+
 def test_eci2aer_ellipsoid():
     ell = pm.Ellipsoid.from_name("jupiter")
     aer = (30, 40, 1e7)
