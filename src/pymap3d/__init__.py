@@ -29,8 +29,9 @@ Companion packages exist for:
 
 __version__ = "3.2.0"
 
+from typing import TYPE_CHECKING
+
 from .aer import aer2ecef, aer2geodetic, ecef2aer, geodetic2aer
-from .area import areaquad
 from .body import (
     body2ecef,
     body2ecefv,
@@ -57,7 +58,6 @@ from .body import (
     sez2body,
     sez2body_matrix,
 )
-from .covariance import aer2enu_covariance, dop, rotate_covariance
 from .dca import (
     enu2dca,
     dca2enu,
@@ -93,8 +93,6 @@ from .enu import (
     ecef2enu_matrix,
     enu2ecef_matrix,
 )
-from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
-from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
 from .ned import (
     aer2ned,
     ecef2ned,
@@ -119,7 +117,6 @@ from .nwu import (
     nwu2ecef_matrix,
     nwu2geodetic,
 )
-from .quaternion import quaternion2ypr, ypr2quaternion
 from .sez import (
     aer2sez,
     ecef2sez,
@@ -136,7 +133,6 @@ from .sidereal import datetime2sidereal, greenwichsrt
 from .spherical import geodetic2spherical, spherical2geodetic
 from .timeconv import str2dt
 
-from .geoid import Geoid
 from .latitude import (
     geodetic2isometric,
     isometric2geodetic,
@@ -166,10 +162,48 @@ from .nvector import (
     nvector_intersection,
 )
 
-from .crossings import gcxgc, gcxsc, scxsc
-from .paths import path_length, path_nearest, path_points
-from .tracks import ellipse1, scircle1, scircle2, track1
 from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
+
+if TYPE_CHECKING:
+    from .area import areaquad
+    from .covariance import aer2enu_covariance, dop, rotate_covariance
+    from .crossings import gcxgc, gcxsc, scxsc
+    from .geoid import Geoid
+    from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
+    from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
+    from .paths import path_length, path_nearest, path_points
+    from .quaternion import quaternion2ypr, ypr2quaternion
+    from .tracks import ellipse1, scircle1, scircle2, track1
+
+# These are imported when first used, so that importing PyMap3D is fast
+_LAZY = {
+    "areaquad": "area",
+    "aer2enu_covariance": "covariance",
+    "dop": "covariance",
+    "rotate_covariance": "covariance",
+    "gcxgc": "crossings",
+    "gcxsc": "crossings",
+    "scxsc": "crossings",
+    "Geoid": "geoid",
+    "horizon": "los",
+    "line_of_sight": "los",
+    "ray_intersection": "los",
+    "reflection_point": "los",
+    "tangent_point": "los",
+    "ecef2lvlh_matrix": "lvlh",
+    "ecef2vnb_matrix": "lvlh",
+    "lvlh2ecef_matrix": "lvlh",
+    "vnb2ecef_matrix": "lvlh",
+    "path_length": "paths",
+    "path_nearest": "paths",
+    "path_points": "paths",
+    "quaternion2ypr": "quaternion",
+    "ypr2quaternion": "quaternion",
+    "ellipse1": "tracks",
+    "scircle1": "tracks",
+    "scircle2": "tracks",
+    "track1": "tracks",
+}
 
 __all__ = [
     "aer2ecef",
@@ -355,3 +389,20 @@ __all__ += [
     "teme2ecef_state",
     "ecef2teme_state",
 ]
+
+
+def __getattr__(name: str):
+    """Import a function when it's first used"""
+
+    if name not in _LAZY:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    from importlib import import_module
+
+    value = getattr(import_module(f".{_LAZY[name]}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list:
+    return sorted({*globals(), *_LAZY})

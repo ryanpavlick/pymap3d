@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from math import tau
-import logging
 
 from ._astropy import have_astropy
 from ._typing import FloatLike, DatetimeLike
