@@ -8,6 +8,7 @@ from math import tau
 from ._astropy import have_astropy
 from ._typing import FloatLike, DatetimeLike
 from .timeconv import str2dt
+from .utils import sequence2array
 from .earth_orientation import (
     greenwich_apparent_sidereal_time,
     greenwich_mean_sidereal_time,
@@ -52,6 +53,8 @@ def datetime2sidereal(
     * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
       Press.
     """
+
+    (lon_radians,) = sequence2array(lon_radians)
 
     if isinstance(time, (tuple, list)):
         return [

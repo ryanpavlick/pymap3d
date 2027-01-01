@@ -6,6 +6,7 @@ from .ecef import ecef2enu, ecef2enuv, enu2ecef
 from .ellipsoid import Ellipsoid
 from .enu import aer2enu, enu2aer, enu2ecefv, geodetic2enu, enu2geodetic
 from .frames import _ecef2nwu_rotation, _nwu2ecef_rotation
+from .utils import sequence2array
 
 __all__ = [
     "aer2nwu",
@@ -75,6 +76,8 @@ def nwu2aer(n, w, u, deg: bool = True) -> tuple:
         slant range [meters]
     """
 
+    n, w, u = sequence2array(n, w, u)
+
     return enu2aer(-w, n, u, deg=deg)
 
 
@@ -119,6 +122,8 @@ def nwu2geodetic(
     alt : array-like float
         altitude of the target above the ellipsoid [meters]
     """
+
+    n, w, u = sequence2array(n, w, u)
 
     return enu2geodetic(-w, n, u, lat0, lon0, h0, ell, deg=deg)
 
@@ -165,6 +170,8 @@ def nwu2ecef(
         z ECEF coordinate [meters]
     """
 
+    n, w, u = sequence2array(n, w, u)
+
     return enu2ecef(-w, n, u, lat0, lon0, h0, ell, deg=deg)
 
 
@@ -198,6 +205,8 @@ def nwu2ecefv(n, w, u, lat0, lon0, deg: bool = True) -> tuple:
     z : array-like float
         z ECEF coordinate [meters]
     """
+
+    n, w, u = sequence2array(n, w, u)
 
     return enu2ecefv(-w, n, u, lat0, lon0, deg=deg)
 

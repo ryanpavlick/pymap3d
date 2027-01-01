@@ -8,6 +8,7 @@ from math import pi
 
 from . import rcurve
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
+from .utils import sequence2array
 from .mathfun import (
     asinh,
     atan,
@@ -76,6 +77,8 @@ def geoc2geod(
     * Long, S. A. T. (1975). General-altitude transformations between geocentric and geodetic
       coordinates. Celestial Mechanics 12, 225-230. https://doi.org/10.1007/BF01230214
     """
+
+    geocentric_lat, geocentric_distance = sequence2array(geocentric_lat, geocentric_distance)
 
     ell = resolve_ellipsoid(ell)
 

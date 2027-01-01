@@ -11,6 +11,7 @@ import pymap3d as pm
 import pymap3d.los
 import pymap3d.rsphere
 import pymap3d.vincenty as vincenty
+from pymap3d import dca, latitude, nvector, nwu, sez
 from pymap3d.timeconv import str2dt
 
 t0 = datetime(2020, 1, 5, 10)
@@ -107,3 +108,37 @@ def test_str2dt_xarray():
     assert list(str2dt(times)) == [t0, t0]
     assert str2dt(times[0]) == t0
     assert isinstance(str2dt(times[0]), datetime)
+
+
+@pytest.mark.parametrize(
+    "func, args",
+    [
+        (pm.enu2aer, 3),
+        (pm.ned2aer, 3),
+        (pm.ned2geodetic, 6),
+        (pm.ned2ecef, 6),
+        (pm.ned2ecefv, 5),
+        (nwu.nwu2aer, 3),
+        (nwu.nwu2geodetic, 6),
+        (nwu.nwu2ecef, 6),
+        (nwu.nwu2ecefv, 5),
+        (sez.sez2aer, 3),
+        (sez.sez2geodetic, 6),
+        (sez.sez2ecef, 6),
+        (sez.sez2ecefv, 5),
+        (dca.enu2dca, 4),
+        (dca.dca2enu, 4),
+        (dca.dca2ned, 4),
+        (dca.ned2dca, 4),
+        (dca.dca2aer, 4),
+        (latitude.geoc2geod, 2),
+        (nvector.nvector_distance, 6),
+        (nvector.nvector_cross_track_distance, 9),
+    ],
+)
+def test_lists(func, args):
+    np = pytest.importorskip("numpy")
+
+    values = [[0.1 * i + 0.3, 0.6 - 0.05 * i] for i in range(args)]
+    expected = func(*(np.array(v) for v in values))
+    np.testing.assert_array_equal(func(*values), expected)

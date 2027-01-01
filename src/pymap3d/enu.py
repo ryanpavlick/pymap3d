@@ -15,6 +15,7 @@ from .ecef import ecef2geodetic, enu2ecef, geodetic2ecef, uvw2enu
 from .ellipsoid import Ellipsoid
 from .frames import _ecef2enu_rotation, _enu2ecef_rotation
 from .mathfun import atan2, cos, degrees, hypot, radians, sin
+from .utils import sequence2array
 
 __all__ = [
     "enu2aer",
@@ -53,6 +54,8 @@ def enu2aer(e: FloatLike, n: FloatLike, u: FloatLike, deg: bool = True) -> tuple
     srange : array-like float
         slant range [meters]
     """
+
+    e, n, u = sequence2array(e, n, u)
 
     # 1 millimeter precision for singularity stability
 

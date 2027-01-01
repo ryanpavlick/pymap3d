@@ -1,4 +1,4 @@
-from math import nan
+from math import isnan, nan
 
 import pymap3d.los as los
 import pytest
@@ -65,3 +65,19 @@ def test_nadir_uses_observer_ellipsoid(model):
     result = los.lookAtSpheroid(*observer, az=0, tilt=0, ell=ellipsoid)
 
     assert result == approx(observer)
+
+
+@pytest.mark.parametrize("h0", [0, 1e-9, 1e-7])
+def test_observer_on_surface(h0):
+    """rounding must not put the observer below the surface"""
+
+    for lat in range(-90, 91, 9):
+        for az in range(0, 360, 45):
+            for tilt in (0, 30, 60, 89):
+                lat1, lon1, d = los.lookAtSpheroid(lat, 10, h0, az, tilt)
+                assert lat1 == approx(lat, abs=1e-9)
+                assert d == approx(0, abs=1e-4)
+                if abs(lat) < 90:
+                    assert lon1 == approx(10, abs=1e-9)
+
+            assert isnan(los.lookAtSpheroid(lat, 10, h0, az, 100)[2])

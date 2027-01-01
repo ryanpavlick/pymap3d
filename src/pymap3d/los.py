@@ -77,7 +77,8 @@ def lookAtSpheroid(
     d : float
         slant range (meters) from starting point to intersect point, in a straight line
 
-    Values will be NaN if the line of sight does not intersect.
+    Values will be NaN if the line of sight does not intersect. For an observer on the surface, looking
+    down, the result is the observer's own position.
 
     Algorithm based on https://medium.com/@stephenhartzell/satellite-line-of-sight-intersection-with-earth-d786b4a6a9b6 Stephen Hartzell
     """
@@ -98,50 +99,15 @@ def lookAtSpheroid(
 
         return look_at_spheroid(lat0, lon0, h0, az, tilt, atmosphere, ell, deg)
 
-    a = ell.semimajor_axis
-    b = ell.semimajor_axis
-    c = ell.semiminor_axis
-
     el = tilt - 90.0 if deg else tilt - pi / 2
 
     e, n, u = aer2enu(az, el, srange=1.0, deg=deg)
-    # fixed 1 km slant range
-
     u, v, w = enu2uvw(e, n, u, lat0, lon0, deg=deg)
     x, y, z = geodetic2ecef(lat0, lon0, h0, ell=ell, deg=deg)
 
-    value = -(a**2) * b**2 * w * z - a**2 * c**2 * v * y - b**2 * c**2 * u * x
-    radical = (
-        a**2 * b**2 * w**2
-        + a**2 * c**2 * v**2
-        - a**2 * v**2 * z**2
-        + 2 * a**2 * v * w * y * z
-        - a**2 * w**2 * y**2
-        + b**2 * c**2 * u**2
-        - b**2 * u**2 * z**2
-        + 2 * b**2 * u * w * x * z
-        - b**2 * w**2 * x**2
-        - c**2 * u**2 * y**2
-        + 2 * c**2 * u * v * x * y
-        - c**2 * v**2 * x**2
-    )
-
-    magnitude = a**2 * b**2 * w**2 + a**2 * c**2 * v**2 + b**2 * c**2 * u**2
-
-    # %%   Return nan if radical < 0 or d < 0 because LOS vector does not point towards Earth
-    try:
-        radical[radical < 0] = nan
-    except TypeError:
-        if radical < 0:
-            radical = nan
-
-    d = (value - a * b * c * sqrt(radical)) / magnitude
-
-    try:
-        d[d < 0] = nan
-    except TypeError:
-        if d < 0:
-            d = nan
+    d, found = _meet_ellipsoid(*_floats(x, y, z, u, v, w), ell.semimajor_axis, ell.semiminor_axis)
+    # NaN if the line of sight does not point towards Earth
+    (d,) = unwrap_scalar(_where(found, d, nan))
 
     # %% cartesian to ellipsodal
     lat, lon, _ = ecef2geodetic(x + d * u, y + d * v, z + d * w, ell=ell, deg=deg)

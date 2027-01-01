@@ -11,6 +11,7 @@ from .ecef import ecef2enu, ecef2enuv, ecef2geodetic, enu2ecef
 from .ellipsoid import Ellipsoid
 from .enu import aer2enu, enu2aer, enu2ecefv, geodetic2enu
 from .frames import _ecef2ned_rotation, _ned2ecef_rotation
+from .utils import sequence2array
 
 __all__ = [
     "aer2ned",
@@ -83,6 +84,8 @@ def ned2aer(n: FloatLike, e: FloatLike, d: FloatLike, deg: bool = True) -> tuple
          slant range [meters]
     """
 
+    n, e, d = sequence2array(n, e, d)
+
     return enu2aer(e, n, -d, deg=deg)
 
 
@@ -129,6 +132,8 @@ def ned2geodetic(
     h : array-like float
         target altitude above geodetic ellipsoid (meters)
     """
+
+    n, e, d = sequence2array(n, e, d)
     x, y, z = enu2ecef(e, n, -d, lat0, lon0, h0, ell, deg=deg)
 
     return ecef2geodetic(x, y, z, ell, deg=deg)
@@ -177,6 +182,8 @@ def ned2ecef(
     z : array-like float
         ECEF z coordinate (meters)
     """
+
+    n, e, d = sequence2array(n, e, d)
     return enu2ecef(e, n, -d, lat0, lon0, h0, ell, deg=deg)
 
 
@@ -344,6 +351,8 @@ def ned2ecefv(
     z : array-like float
         ECEF z component
     """
+
+    n, e, d = sequence2array(n, e, d)
     return enu2ecefv(e, n, -d, lat0, lon0, deg=deg)
 
 
