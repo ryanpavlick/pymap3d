@@ -2,21 +2,16 @@
 PyMap3D provides coordinate transforms and geodesy functions with a similar API
 to the Matlab Mapping Toolbox, but was of course independently derived.
 
-For all functions, the default units are:
+The default units of all functions are:
 
-distance : float
-    METERS
-angles : float
-    DEGREES
-time : datetime.datetime
-    UTC time of observation
+* distance: meters
+* angles: degrees. Use radians with ``deg=False``.
+* time: ``datetime.datetime`` in UTC
 
 These functions may be used with any planetary body, provided the appropriate
-reference ellipsoid is defined. The default ellipsoid is WGS-84
+reference ellipsoid is defined. The default ellipsoid is WGS84.
 
-deg : bool = True means degrees. False = radians.
-
-Most functions accept scalar float or NumPy NDArray.
+Most functions accept scalar float or NumPy arrays.
 
 Other languages
 ---------------
@@ -25,9 +20,13 @@ Companion packages exist for:
 
 * Matlab / GNU Octave: [Matmap3D](https://github.com/geospace-code/matmap3d)
 * Fortran: [Maptran3D](https://github.com/geospace-code/maptran3d)
+* Rust: [map_3d](https://github.com/gberrante/map_3d)
+* C++: [cppmap3d](https://github.com/ClancyWalters/cppmap3d)
 """
 
 __version__ = "3.2.0"
+
+from typing import TYPE_CHECKING
 
 from .aer import aer2ecef, aer2geodetic, ecef2aer, geodetic2aer
 from .body import (
@@ -49,12 +48,12 @@ from .body import (
     enu2body_matrix,
     geodetic2body,
     ned2body,
+    matrix2ypr,
     ned2body_matrix,
     nwu2body,
     nwu2body_matrix,
     sez2body,
     sez2body_matrix,
-    matrix2ypr,
 )
 from .dca import (
     enu2dca,
@@ -72,6 +71,7 @@ from .dca import (
 from .ecef import (
     ecef2enu,
     ecef2enuv,
+    ground_track_velocity,
     ecef2geodetic,
     eci2geodetic,
     enu2ecef,
@@ -79,7 +79,6 @@ from .ecef import (
     geodetic2ecef,
     geodetic2eci,
     uvw2enu,
-    ground_track_velocity,
 )
 from .ellipsoid import Ellipsoid
 from .enu import (
@@ -95,13 +94,13 @@ from .ned import (
     aer2ned,
     ecef2ned,
     ecef2nedv,
+    ned2ecefv,
     ecef2ned_matrix,
     geodetic2ned,
     ned2ecef_matrix,
     ned2aer,
     ned2ecef,
     ned2geodetic,
-    ned2ecefv,
 )
 from .nwu import (
     aer2nwu,
@@ -160,37 +159,120 @@ from .nvector import (
     nvector_intersection,
 )
 
-from .rcurve import parallel, meridian, transverse, geocentric_radius, directional
-from .area import areaquad
-from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
-from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
-from .refraction import apparent_elevation, true_elevation
-from .crossings import gcxgc, gcxsc, scxsc
-from .paths import path_length, path_nearest, path_points
-from .tracks import ellipse1, scircle1, scircle2, track1
-from .quaternion import (
-    matrix2quaternion,
-    quaternion2matrix,
-    quaternion2ypr,
-    quaternion_conjugate,
-    quaternion_divide,
-    quaternion_interpolate,
-    quaternion_inverse,
-    quaternion_multiply,
-    quaternion_norm,
-    quaternion_normalize,
-    quaternion_rotate,
-    ypr2quaternion,
-)
-from .covariance import aer2enu_covariance, dop, rotate_covariance
-from .geoid import Geoid
+from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
+
+if TYPE_CHECKING:
+    from .area import areaquad
+    from .covariance import aer2enu_covariance, dop, rotate_covariance
+    from .crossings import gcxgc, gcxsc, scxsc
+    from .geoid import Geoid
+    from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
+    from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
+    from .paths import path_length, path_nearest, path_points
+    from .quaternion import (
+        matrix2quaternion,
+        quaternion2matrix,
+        quaternion2ypr,
+        quaternion_conjugate,
+        quaternion_divide,
+        quaternion_interpolate,
+        quaternion_inverse,
+        quaternion_multiply,
+        quaternion_norm,
+        quaternion_normalize,
+        quaternion_rotate,
+        ypr2quaternion,
+    )
+    from .refraction import apparent_elevation, true_elevation
+    from .tracks import ellipse1, scircle1, scircle2, track1
+
+# These are imported when first used, so that importing PyMap3D is fast
+_LAZY = {
+    "areaquad": "area",
+    "aer2enu_covariance": "covariance",
+    "dop": "covariance",
+    "rotate_covariance": "covariance",
+    "gcxgc": "crossings",
+    "gcxsc": "crossings",
+    "scxsc": "crossings",
+    "Geoid": "geoid",
+    "horizon": "los",
+    "line_of_sight": "los",
+    "ray_intersection": "los",
+    "reflection_point": "los",
+    "tangent_point": "los",
+    "ecef2lvlh_matrix": "lvlh",
+    "ecef2vnb_matrix": "lvlh",
+    "lvlh2ecef_matrix": "lvlh",
+    "vnb2ecef_matrix": "lvlh",
+    "path_length": "paths",
+    "path_nearest": "paths",
+    "path_points": "paths",
+    "quaternion2ypr": "quaternion",
+    "ypr2quaternion": "quaternion",
+    "quaternion2matrix": "quaternion",
+    "matrix2quaternion": "quaternion",
+    "quaternion_multiply": "quaternion",
+    "quaternion_divide": "quaternion",
+    "quaternion_conjugate": "quaternion",
+    "quaternion_inverse": "quaternion",
+    "quaternion_norm": "quaternion",
+    "quaternion_normalize": "quaternion",
+    "quaternion_rotate": "quaternion",
+    "quaternion_interpolate": "quaternion",
+    "apparent_elevation": "refraction",
+    "true_elevation": "refraction",
+    "ellipse1": "tracks",
+    "scircle1": "tracks",
+    "scircle2": "tracks",
+    "track1": "tracks",
+}
 
 __all__ = [
     "aer2ecef",
     "aer2geodetic",
     "ecef2aer",
     "geodetic2aer",
+    "areaquad",
+    "track1",
+    "gcxgc",
+    "gcxsc",
+    "scxsc",
+    "scircle1",
+    "scircle2",
+    "ellipse1",
+    "ray_intersection",
+    "line_of_sight",
+    "horizon",
+    "tangent_point",
+    "reflection_point",
+    "apparent_elevation",
+    "true_elevation",
+    "path_length",
+    "path_nearest",
+    "path_points",
+    "ecef2lvlh_matrix",
+    "lvlh2ecef_matrix",
+    "ecef2vnb_matrix",
+    "vnb2ecef_matrix",
+    "rotate_covariance",
+    "aer2enu_covariance",
+    "dop",
+    "Geoid",
+    "quaternion2ypr",
+    "ypr2quaternion",
+    "quaternion2matrix",
+    "matrix2quaternion",
+    "quaternion_multiply",
+    "quaternion_divide",
+    "quaternion_conjugate",
+    "quaternion_inverse",
+    "quaternion_norm",
+    "quaternion_normalize",
+    "quaternion_rotate",
+    "quaternion_interpolate",
     "body_matrix",
+    "matrix2ypr",
     "ned2body_matrix",
     "body2ned_matrix",
     "enu2body_matrix",
@@ -215,6 +297,7 @@ __all__ = [
     "body2geodetic",
     "ecef2enu",
     "ecef2enuv",
+    "ground_track_velocity",
     "ecef2geodetic",
     "eci2geodetic",
     "enu2ecef",
@@ -233,6 +316,7 @@ __all__ = [
     "aer2ned",
     "ecef2ned",
     "ecef2nedv",
+    "ned2ecefv",
     "ecef2ned_matrix",
     "geodetic2ned",
     "ned2aer",
@@ -269,6 +353,7 @@ __all__ = [
     "parallel",
     "meridian",
     "transverse",
+    "directional",
     "geocentric_radius",
     "geodetic2isometric",
     "isometric2geodetic",
@@ -303,48 +388,6 @@ __all__ = [
     "nvector_mean",
     "nvector_cross_track_distance",
     "nvector_intersection",
-    "areaquad",
-    "ned2ecefv",
-    "directional",
-    "ground_track_velocity",
-    "horizon",
-    "line_of_sight",
-    "ray_intersection",
-    "reflection_point",
-    "tangent_point",
-    "ecef2lvlh_matrix",
-    "ecef2vnb_matrix",
-    "lvlh2ecef_matrix",
-    "vnb2ecef_matrix",
-    "apparent_elevation",
-    "true_elevation",
-    "gcxgc",
-    "gcxsc",
-    "scxsc",
-    "path_length",
-    "path_nearest",
-    "path_points",
-    "ellipse1",
-    "scircle1",
-    "scircle2",
-    "track1",
-    "matrix2ypr",
-    "matrix2quaternion",
-    "quaternion2matrix",
-    "quaternion2ypr",
-    "quaternion_conjugate",
-    "quaternion_divide",
-    "quaternion_interpolate",
-    "quaternion_inverse",
-    "quaternion_multiply",
-    "quaternion_norm",
-    "quaternion_normalize",
-    "quaternion_rotate",
-    "ypr2quaternion",
-    "aer2enu_covariance",
-    "dop",
-    "rotate_covariance",
-    "Geoid",
 ]
 
 
@@ -352,17 +395,17 @@ from .aer import aer2eci, eci2aer
 from .azelradec import azel2radec, radec2azel
 from .eci import (
     ecef2eci,
+    ecef2eci_accel,
     ecef2eci_state,
-    eci2ecef,
-    eci2ecef_state,
-    teme2ecef,
     ecef2teme,
-    teme2ecef_state,
     ecef2teme_state,
+    eci2ecef,
+    eci2ecef_accel,
     eci2ecef_matrix,
     ecef2eci_matrix,
-    eci2ecef_accel,
-    ecef2eci_accel,
+    eci2ecef_state,
+    teme2ecef,
+    teme2ecef_state,
 )
 
 __all__ += [
@@ -372,12 +415,29 @@ __all__ += [
     "eci2ecef",
     "ecef2eci_state",
     "eci2ecef_state",
+    "eci2ecef_accel",
+    "eci2ecef_matrix",
+    "ecef2eci_matrix",
+    "ecef2eci_accel",
     "teme2ecef",
     "ecef2teme",
     "teme2ecef_state",
     "ecef2teme_state",
-    "eci2ecef_matrix",
-    "ecef2eci_matrix",
-    "eci2ecef_accel",
-    "ecef2eci_accel",
 ]
+
+
+def __getattr__(name: str):
+    """Import a function when it's first used"""
+
+    if name not in _LAZY:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+    from importlib import import_module
+
+    value = getattr(import_module(f".{_LAZY[name]}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list:
+    return sorted({*globals(), *_LAZY})
