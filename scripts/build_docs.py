@@ -24,6 +24,14 @@ import pdoc.render
 import pymap3d
 from make_figures import make_figures
 
+DEVELOPMENT = """
+> **Development version.** These pages describe the `dev` branch of
+> [ryanpavlick/pymap3d](https://github.com/ryanpavlick/pymap3d/tree/dev), a fork. Many of these functions
+> are not in version {version}, which is what `pip install pymap3d` installs. See the
+> [changes](https://github.com/ryanpavlick/pymap3d/blob/dev/CHANGELOG.md), and the
+> [official documentation](https://geospace-code.github.io/pymap3d/).
+""".strip()
+
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 # some docstrings use the heading "Results", but numpydoc only recognizes "Returns"
@@ -87,7 +95,11 @@ def add_guide(name: str, module) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description="Build the HTML API documentation")
     p.add_argument("-o", "--output", type=Path, default=Path("site"))
-    output = p.parse_args().output
+    p.add_argument(
+        "--development", action="store_true", help="say that this is not a released version"
+    )
+    args = p.parse_args()
+    output = args.output
 
     names = public_modules()
     for name in names:
@@ -95,9 +107,12 @@ def main() -> None:
         fix_headings(module)
         add_guide(name, module)
 
-    pdoc.render.configure(
-        docformat="numpy", math=True, footer_text=f"pymap3d {pymap3d.__version__}"
-    )
+    version = pymap3d.__version__
+    if args.development:
+        pymap3d.__doc__ = f"{DEVELOPMENT.format(version=version)}\n\n{pymap3d.__doc__}"
+        version = f"development version, after {version}"
+
+    pdoc.render.configure(docformat="numpy", math=True, footer_text=f"pymap3d {version}")
     pdoc.pdoc(*names, output_directory=output)
     make_figures(output / "figures")
     print(f"Documented {len(names)} modules in {output.resolve()}")
