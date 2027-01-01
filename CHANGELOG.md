@@ -29,7 +29,8 @@ Check these before upgrading from 3.2.0.
 
 ### Added
 
-* ECI/ECEF position and velocity transforms: `eci2ecef_state()`, `ecef2eci_state()`.
+* ECI/ECEF position and velocity transforms: `eci2ecef_state()`, `ecef2eci_state()`,
+  and with acceleration: `eci2ecef_accel()`, `ecef2eci_accel()`.
 * TEME, the inertial frame of SGP4 output from two-line elements (TLE): `teme2ecef()`, `ecef2teme()`,
   and with velocity: `teme2ecef_state()`, `ecef2teme_state()`.
 * Arrays of times in the ECI and TEME functions, with one time per point: `eci2ecef()`, `ecef2eci()`,
@@ -50,6 +51,8 @@ Check these before upgrading from 3.2.0.
   the horizon of an observer, `horizon()`; and the lowest point of a line, `tangent_point()`.
 * Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
   `lvlh2ecef_matrix()`.
+* Points along a geodesic from a heading, and around a small circle, like Matlab: `track1()`,
+  `scircle1()`.
 * Area of a cell of a latitude/longitude grid, like Matlab: `areaquad()`.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
 * `delta_ut1`, `xp` and `yp` Earth orientation parameters for the pure-Python ECI functions.

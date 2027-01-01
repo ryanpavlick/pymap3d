@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from math import tau
 import sys
 
 try:
@@ -16,24 +17,30 @@ from .earth_orientation import (
     eci_to_ecef_matrix,
     eci_to_ecef_matrix_rate,
     matvec3,
+    polar_motion_matrix,
     teme_to_ecef_matrix,
     teme_to_ecef_matrix_rate,
     transpose3,
     warn_eop_ignored,
 )
 from .timeconv import str2dt, times2array
-from .utils import match_shapes, unwrap_scalar
+from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
     "eci2ecef",
     "ecef2eci",
     "eci2ecef_state",
     "ecef2eci_state",
+    "eci2ecef_accel",
+    "ecef2eci_accel",
     "teme2ecef",
     "ecef2teme",
     "teme2ecef_state",
     "ecef2teme_state",
 ]
+
+# radians per second, relative to the stars (IERS Conventions)
+_EARTH_ROTATION_RATE = tau * 1.00273781191135448 / 86400
 
 
 def eci2ecef(
@@ -435,6 +442,141 @@ def ecef2eci_state_numpy(
             vz,
             inverse=True,
         )
+
+
+def eci2ecef_accel(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    ax,
+    ay,
+    az,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform ECI position, velocity and acceleration to ECEF.
+
+    Acceleration relative to the rotating Earth includes the Coriolis and centrifugal terms, so it
+    depends on position and velocity too.
+
+    Parameters
+    ----------
+    x, y, z : array-like float
+        ECI position [meters]
+    vx, vy, vz : array-like float
+        ECI velocity [meters/second]
+    ax, ay, az : array-like float
+        ECI acceleration [meters/second^2]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1, xp, yp : float, optional
+        Earth orientation parameters for the pure-Python model, as in ``eci2ecef()``
+
+    Results
+    -------
+    x, y, z, vx, vy, vz, ax, ay, az : array-like float
+        ECEF position, velocity and acceleration
+    """
+
+    x, y, z, vx, vy, vz, ax, ay, az = match_shapes(
+        *sequence2array(x, y, z, vx, vy, vz, ax, ay, az)
+    )
+    options = {"delta_ut1": delta_ut1, "xp": xp, "yp": yp}
+
+    state = eci2ecef_state(x, y, z, vx, vy, vz, time, force_non_astropy, **options)
+    rotated = eci2ecef(ax, ay, az, time, force_non_astropy, **options)
+    rotating = _rotation_acceleration(state, xp, yp)
+
+    return *state, *(a - b for a, b in zip(rotated, rotating))
+
+
+def ecef2eci_accel(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    ax,
+    ay,
+    az,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform ECEF position, velocity and acceleration to ECI.
+
+    ECEF velocity and acceleration are relative to the rotating Earth. Those of a point on the ground
+    are zero.
+
+    Parameters
+    ----------
+    x, y, z : array-like float
+        ECEF position [meters]
+    vx, vy, vz : array-like float
+        ECEF velocity [meters/second]
+    ax, ay, az : array-like float
+        ECEF acceleration [meters/second^2]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1, xp, yp : float, optional
+        Earth orientation parameters for the pure-Python model, as in ``ecef2eci()``
+
+    Results
+    -------
+    x, y, z, vx, vy, vz, ax, ay, az : array-like float
+        ECI position, velocity and acceleration
+    """
+
+    x, y, z, vx, vy, vz, ax, ay, az = (
+        1.0 * v for v in match_shapes(*sequence2array(x, y, z, vx, vy, vz, ax, ay, az))
+    )
+    options = {"delta_ut1": delta_ut1, "xp": xp, "yp": yp}
+
+    state = ecef2eci_state(x, y, z, vx, vy, vz, time, force_non_astropy, **options)
+    rotating = _rotation_acceleration((x, y, z, vx, vy, vz), xp, yp)
+    total = (ax + rotating[0], ay + rotating[1], az + rotating[2])
+
+    return *state, *ecef2eci(*total, time, force_non_astropy, **options)
+
+
+def _rotation_acceleration(state: tuple, xp: float, yp: float) -> tuple:
+    """
+    2 w x v + w x (w x r), for ECEF position and velocity, and the Earth's rotation vector w
+
+    With Astropy, xp and yp are zero here although Astropy uses the actual ones. The effect on
+    acceleration is about 2e-6 m/s^2 in low Earth orbit.
+    """
+
+    w = tuple(row[2] * _EARTH_ROTATION_RATE for row in polar_motion_matrix(xp, yp))
+    coriolis = _cross(w, state[3:])
+    centripetal = _cross(w, _cross(w, state[:3]))
+
+    return tuple(2 * a + b for a, b in zip(coriolis, centripetal))
+
+
+def _cross(a, b) -> tuple:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
 
 
 def teme2ecef(

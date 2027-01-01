@@ -1,0 +1,131 @@
+"""Points along a path from a heading, and around a circle. These use Karney's geodesics."""
+
+from __future__ import annotations
+
+from ._typing import FloatLike
+from .ellipsoid import Ellipsoid
+from .karney import geodesic_direct
+from .mathfun import linspace
+from .utils import match_shapes, sequence2array
+
+try:
+    from numpy import stack
+except ImportError:
+    pass
+
+__all__ = ["track1", "scircle1"]
+
+
+def track1(
+    lat1: FloatLike,
+    lon1: FloatLike,
+    azim: FloatLike,
+    rng: FloatLike,
+    ell: Ellipsoid | None = None,
+    npts: int = 100,
+    deg: bool = True,
+) -> tuple:
+    """
+    Points along the geodesic (shortest path) that starts at a point with a heading
+
+    like Matlab track1(), except that the distance is always in meters. For a path of constant
+    heading, use ``loxodrome_direct()`` with an array of distances.
+
+    Parameters
+    ----------
+    lat1 : array-like float
+        geodetic latitude of the start
+    lon1 : array-like float
+        geodetic longitude of the start
+    azim : array-like float
+        azimuth at the start, clockwise from north
+    rng : array-like float
+        ground distance from the start to the end [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    npts : int, optional
+        number of evenly spaced points, including the start and end
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array of float, or list if NumPy isn't available
+        geodetic latitudes of the points
+    lon : array of float, or list if NumPy isn't available
+        geodetic longitudes of the points
+
+    Arrays of starts give one track each. The first dimension of the results is along the track.
+    """
+
+    lat1, lon1, azim, rng = match_shapes(*sequence2array(lat1, lon1, azim, rng))
+
+    return _points([(lat1, lon1, azim, f * rng) for f in _fractions(npts)], ell, deg)
+
+
+def scircle1(
+    lat0: FloatLike,
+    lon0: FloatLike,
+    rng: FloatLike,
+    ell: Ellipsoid | None = None,
+    npts: int = 100,
+    deg: bool = True,
+) -> tuple:
+    """
+    Points around a small circle: all at the same ground distance from a center
+
+    like Matlab scircle1(), except that the radius is always in meters
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the center
+    lon0 : array-like float
+        geodetic longitude of the center
+    rng : array-like float
+        radius: ground distance from the center [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    npts : int, optional
+        number of points, clockwise from north. The last is the same as the first.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array of float, or list if NumPy isn't available
+        geodetic latitudes of the points
+    lon : array of float, or list if NumPy isn't available
+        geodetic longitudes of the points
+
+    Arrays of centers give one circle each. The first dimension of the results is around the circle.
+    """
+
+    lat0, lon0, rng = match_shapes(*sequence2array(lat0, lon0, rng))
+
+    # the last azimuth is zero instead of a full turn, so that the circle is exactly closed
+    turn = 360.0 if deg else 6.283185307179586
+    azimuths = [f * turn for f in _fractions(npts)[:-1]] + [0.0]
+
+    return _points([(lat0, lon0, azim, rng) for azim in azimuths], ell, deg)
+
+
+def _fractions(npts: int) -> list:
+    if npts < 2:
+        raise ValueError("npts must be greater than 1")
+
+    return [float(f) for f in linspace(0.0, 1.0, int(npts))]
+
+
+def _points(cases: list, ell: Ellipsoid | None, deg: bool) -> tuple:
+    """End points of geodesics"""
+
+    try:
+        lat, lon, azim, rng = (
+            stack(column) for column in zip(*(match_shapes(*case) for case in cases))
+        )
+    except NameError:
+        points = [geodesic_direct(la, lo, az, r, ell, deg) for la, lo, az, r in cases]
+        return [p[0] for p in points], [p[1] for p in points]
+
+    return geodesic_direct(lat, lon, azim, rng, ell, deg)[:2]

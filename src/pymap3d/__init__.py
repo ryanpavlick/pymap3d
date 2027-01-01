@@ -162,6 +162,7 @@ from .nvector import (
     nvector_intersection,
 )
 
+from .tracks import scircle1, track1
 from .rcurve import parallel, meridian, transverse, geocentric_radius
 
 __all__ = [
@@ -170,6 +171,8 @@ __all__ = [
     "ecef2aer",
     "geodetic2aer",
     "areaquad",
+    "track1",
+    "scircle1",
     "ray_intersection",
     "line_of_sight",
     "horizon",
@@ -300,10 +303,12 @@ from .aer import aer2eci, eci2aer
 from .azelradec import azel2radec, radec2azel
 from .eci import (
     ecef2eci,
+    ecef2eci_accel,
     ecef2eci_state,
     ecef2teme,
     ecef2teme_state,
     eci2ecef,
+    eci2ecef_accel,
     eci2ecef_state,
     teme2ecef,
     teme2ecef_state,
@@ -316,6 +321,8 @@ __all__ += [
     "eci2ecef",
     "ecef2eci_state",
     "eci2ecef_state",
+    "eci2ecef_accel",
+    "ecef2eci_accel",
     "teme2ecef",
     "ecef2teme",
     "teme2ecef_state",

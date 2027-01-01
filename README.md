@@ -167,7 +167,8 @@ body2ecef body2ecefv body2enu body2geodetic body2ned
 ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
-ecef2eci  eci2ecef eci2aer aer2eci geodetic2eci eci2geodetic
+ecef2eci  eci2ecef ecef2eci_state eci2ecef_state ecef2eci_accel eci2ecef_accel
+         eci2aer aer2eci geodetic2eci eci2geodetic
 teme2ecef ecef2teme teme2ecef_state ecef2teme_state
 enu2aer  enu2ecef   enu2geodetic
          enu2body  enu2body_matrix
@@ -190,7 +191,7 @@ azel2radec radec2azel
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point
 ecef2lvlh_matrix lvlh2ecef_matrix
 areaquad
-track2 departure meanm
+track1 track2 scircle1 departure meanm
 rcurve rsphere
 geod2geoc geoc2geod
 geodetic2spherical spherical2geodetic
