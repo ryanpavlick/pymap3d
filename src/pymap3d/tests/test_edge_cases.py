@@ -354,6 +354,22 @@ def test_areaquad_all_around():
     assert pm.areaquad(0, 170, 10, -170) == approx(pm.areaquad(0, 0, 10, 20))
 
 
+def test_scxsc_very_large_circle():
+    """results must be on both circles, in either order"""
+
+    ell = pm.Ellipsoid.from_name("saturn")
+    first = (0.989626, 10.144663, 169140205.769288)
+    second = (27.659984, -75.477096, 97444488.07557)
+
+    lat, lon = pm.scxsc(*first, *second, ell)
+    for circle in (first, second):
+        for la, lo in zip(lat, lon):
+            dist = pm.karney.geodesic_inverse(la, lo, *circle[:2], ell=ell)[0]
+            assert dist == approx(circle[2], abs=1e-3)
+    other = pm.scxsc(*second, *first, ell)
+    assert list(other[0]) == approx(list(lat)[::-1])
+
+
 def test_geodesic_inverse_rounding():
     args = (-60.053064347668, 0, -60.05306434766799, 1e-9)
     assert pm.karney.geodesic_inverse(*args)[0] == approx(5.57e-5, rel=1e-2)
