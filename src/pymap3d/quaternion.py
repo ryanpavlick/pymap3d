@@ -46,6 +46,12 @@ def quaternion2ypr(
         roll, positive right wing down, in [-180, 180) degrees
 
     At a pitch of +/-90 degrees, only a combination of yaw and roll is defined, so roll is zero.
+
+    References
+    ----------
+    * Bernardes, E., and Viollet, S. (2022). Quaternion to Euler angles conversion: a direct,
+      general and computationally efficient method. PLOS ONE 17(11), e0276302.
+      https://doi.org/10.1371/journal.pone.0276302
     """
 
     sign = _direction_sign(direction)
@@ -124,6 +130,11 @@ def ypr2quaternion(
     -------
     q : tuple of float, or array of shape (..., 4) for array input
         quaternion. Of q and -q, which are the same attitude, the one with w >= 0 is given.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
     """
 
     sign = _direction_sign(direction)

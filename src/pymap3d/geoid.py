@@ -48,6 +48,14 @@ class Geoid:
         full name of the file
     description : str
         description of the geoid, from the file
+
+    References
+    ----------
+    * Karney, C. F. F. Geoid height. GeographicLib.
+      https://geographiclib.sourceforge.io/C++/doc/geoid.html
+    * Pavlis, N. K., Holmes, S. A., Kenyon, S. C., and Factor, J. K. (2012). The development and
+      evaluation of the Earth Gravitational Model 2008 (EGM2008). Journal of Geophysical Research
+      117(B4). https://doi.org/10.1029/2011JB008916
     """
 
     def __init__(self, path: str | os.PathLike[str]):

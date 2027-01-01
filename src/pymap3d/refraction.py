@@ -93,6 +93,19 @@ def apparent_elevation(
     -----
     Weather changes the bend by several percent, and much more within about a degree of the horizon.
     The ionosphere is not included, which matters at frequencies below a few GHz.
+
+    The refractive index at altitude h is n(h) = 1 + refractivity *
+    exp(-h / scale height). Then n * r * cos(elevation) is constant along a ray,
+    where r is the distance from the center of the Earth (Bouguer's formula). The bend is integrated
+    over the
+    distance along a straight line, which has no singularity at the horizon.
+
+    References
+    ----------
+    * Auer, L. H., and Standish, E. M. (2000). Astronomical refraction: computational method for
+      all zenith angles. The Astronomical Journal 119, 2472-2474. https://doi.org/10.1086/301325
+    * Recommendation ITU-R P.453-14 (2019). The radio refractive index: its formula and
+      refractivity data. https://www.itu.int/rec/R-REC-P.453/en
     """
 
     air, radius = _air(atmosphere, ell)
@@ -167,6 +180,13 @@ def true_elevation(
         true elevation angle, of a straight line to the object
 
     Values are NaN if the ray meets the surface before the object, or never reaches its altitude.
+
+    References
+    ----------
+    * Auer, L. H., and Standish, E. M. (2000). Astronomical refraction: computational method for
+      all zenith angles. The Astronomical Journal 119, 2472-2474. https://doi.org/10.1086/301325
+    * Recommendation ITU-R P.453-14 (2019). The radio refractive index: its formula and
+      refractivity data. https://www.itu.int/rec/R-REC-P.453/en
     """
 
     air, radius = _air(atmosphere, ell)

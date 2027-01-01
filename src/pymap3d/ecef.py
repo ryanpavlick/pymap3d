@@ -61,15 +61,18 @@ def geodetic2ecef(
 
     Returns
     -------
-
-    ECEF (Earth centered, Earth fixed)  x,y,z
-
     x : array-like float
         point x ECEF coordinate (meters)
     y : array-like float
         point y ECEF coordinate (meters)
     z : array-like float
         point z ECEF coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Ellipsoidal and
+      Cartesian coordinates conversion. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Ellipsoidal_and_Cartesian_Coordinates_Conversion
     """
 
     if deg:
@@ -122,9 +125,15 @@ def ecef2geodetic(
     alt : array-like float
           point altitude above geodetic ellipsoid (meters)
 
-    based on:
-    You, Rey-Jer. (2000). Transformation of Cartesian to Geodetic Coordinates without Iterations.
-    Journal of Surveying Engineering. doi: 10.1061/(ASCE)0733-9453
+    You's formula is followed by a step of Newton's method, which removes an error in latitude that
+    grows
+    with altitude, and two more steps deep inside the Earth.
+
+    References
+    ----------
+    * You, R.-J. (2000). Transformation of Cartesian to geodetic coordinates without iterations.
+      Journal of Surveying Engineering 126(1), 1-7.
+      https://doi.org/10.1061/%28ASCE%290733-9453%282000%29126:1%281%29
     """
 
     ell = resolve_ellipsoid(ell)
@@ -314,6 +323,12 @@ def ecef2enuv(
         target north ENU coordinate (meters)
     wUp : array-like float
         target up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     if deg:
         lat0 = radians(lat0)
@@ -341,7 +356,8 @@ def ground_track_velocity(
     Velocity over the ellipsoid of the point directly below a satellite or aircraft
 
     This is slower than the horizontal velocity of the vehicle itself, from ``ecef2enuv()``, by 0.2%
-    at 12 km altitude and 10% at 700 km. In aviation, "ground speed" usually means the latter, without
+    at 12 km altitude and 10% at 700 km. In aviation, "ground speed" usually means the latter,
+    without
     scaling to the surface.
 
     Parameters
@@ -373,6 +389,16 @@ def ground_track_velocity(
         moving.
     climb : array-like float
         rate of change of geodetic altitude [meters/second]
+
+    The east and north velocities are multiplied by R / (R + altitude), where R is the radius of
+    curvature
+    in that direction.
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 4-18 and 4-20, for the radii of curvature.
+      https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -431,6 +457,12 @@ def ecef2enu(
         target north ENU coordinate (meters)
     Up: array-like float
         target up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     x0, y0, z0 = geodetic2ecef(lat0, lon0, h0, ell, deg=deg)
 
@@ -476,6 +508,12 @@ def enu2uvw(
         y ECEF displacement (meters)
     w : array-like float
         z ECEF displacement (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     if deg:
@@ -525,6 +563,12 @@ def uvw2enu(
         North ENU coordinate (meters)
     Up : array-like float
         Up ENU coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
     if deg:
         lat0 = radians(lat0)
@@ -551,7 +595,7 @@ def eci2geodetic(
     yp: float = 0.0,
 ) -> tuple:
     """
-    convert Earth Centered Internal ECI to geodetic coordinates
+    convert Earth-centered inertial ECI to geodetic coordinates
 
     J2000 time
 
@@ -606,7 +650,7 @@ def geodetic2eci(
     yp: float = 0.0,
 ) -> tuple:
     """
-    convert geodetic coordinates to Earth Centered Internal ECI
+    convert geodetic coordinates to Earth-centered inertial ECI
 
     J2000 frame
 
@@ -690,6 +734,12 @@ def enu2ecef(
         target y ECEF coordinate (meters)
     z : array-like float
         target z ECEF coordinate (meters)
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Transformations
+      between ECEF and ENU coordinates. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Transformations_between_ECEF_and_ENU_coordinates
     """
 
     x0, y0, z0 = geodetic2ecef(lat0, lon0, h0, ell, deg=deg)

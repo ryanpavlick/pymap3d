@@ -1,4 +1,4 @@
-"""geodetic transforms to auxilary coordinate systems involving latitude"""
+"""geodetic transforms to auxiliary coordinate systems involving latitude"""
 
 from __future__ import annotations
 
@@ -69,14 +69,12 @@ def geoc2geod(
     Returns
     -------
     geodetic_lat : float
-         geodetic latiude
-
+         geodetic latitude
 
     References
     ----------
-    Long, S.A.T. "General-Altitude Transformation between Geocentric
-        and Geodetic Coordinates. Celestial Mechanics (12), 2, p. 225-230 (1975)
-        doi: 10.1007/BF01230214"
+    * Long, S. A. T. (1975). General-altitude transformations between geocentric and geodetic
+      coordinates. Celestial Mechanics 12, 225-230. https://doi.org/10.1007/BF01230214
     """
 
     ell = resolve_ellipsoid(ell)
@@ -116,13 +114,12 @@ def geodetic2geocentric(geodetic_lat: FloatLike, alt_m: FloatLike, ell: Ellipsoi
     Returns
     -------
     geocentric_lat : float
-         geocentric latiude
+         geocentric latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-28, with altitude added. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -144,7 +141,7 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
     converts from geocentric latitude to geodetic latitude
 
     like Matlab geodeticLatitudeFromGeocentric() when alt_m = 0
-    like Matlab geod2geoc() but with sea level altitude rather than planet center distance
+    like Matlab geoc2geod() but with sea level altitude rather than planet center distance
 
     Parameters
     ----------
@@ -160,13 +157,12 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
     Returns
     -------
     geodetic_lat : float
-         geodetic latiude
+         geodetic latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-28, with altitude added. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -203,15 +199,18 @@ def geodetic2isometric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
     Returns
     -------
     isolat : float
-         isometric latiude
+         isometric latitude
 
     Notes
     -----
     Isometric latitude is an auxiliary latitude proportional to the spacing
     of parallels of latitude on an ellipsoidal mercator projection.
-    Based on Deakin, R.E., 2010, 'The Loxodrome on an Ellipsoid', Lecture Notes,
-    School of Mathematical and Geospatial Sciences, RMIT University,
-    January 2010
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-7. https://doi.org/10.3133/pp1395
+    * Deakin, R. E. (2010). The Loxodrome on an Ellipsoid. Lecture notes, RMIT University.
     """
 
     ell = resolve_ellipsoid(ell)
@@ -262,13 +261,12 @@ def isometric2geodetic(isometric_lat: FloatLike, ell: Ellipsoid | None = None, d
     Returns
     -------
     geodetic_lat : float
-         geodetic latiude
+         geodetic latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-5 and 3-9. https://doi.org/10.3133/pp1395
     """
 
     if deg:
@@ -298,13 +296,12 @@ def conformal2geodetic(conformal_lat: FloatLike, ell: Ellipsoid | None = None, d
     Returns
     -------
     geodetic_lat : float
-        geodetic latiude
+        geodetic latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-5. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -347,13 +344,12 @@ def geodetic2conformal(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
     Returns
     -------
     conformal_lat : float
-         conformal latiude
+         conformal latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-1. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -394,13 +390,12 @@ def geodetic2rectifying(
     Returns
     -------
     rectifying_lat : float
-         rectifying latiude
+         rectifying latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-23. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -443,13 +438,12 @@ def rectifying2geodetic(rectifying_lat: FloatLike, ell: Ellipsoid | None = None,
     Returns
     -------
     geodetic_lat : float
-        geodetic latiude
+        geodetic latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-26. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -527,11 +521,15 @@ def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg
     Returns
     -------
     authalic_lat : float
-         authalic latiude
+         authalic latitude
 
-    Notes
-    -----
-    Series from C. F. F. Karney, "On auxiliary latitudes", Survey Review 56, 2024.
+    References
+    ----------
+    * Karney, C. F. F. (2024). On auxiliary latitudes. Survey Review 56, 165-180.
+      https://doi.org/10.1080/00396265.2023.2217604
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-11 and 3-12, which define it.
+      https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -562,11 +560,15 @@ def authalic2geodetic(authalic_lat: FloatLike, ell: Ellipsoid | None = None, deg
     Returns
     -------
     geodetic_lat : float
-        geodetic latiude
+        geodetic latitude
 
-    Notes
-    -----
-    Series from C. F. F. Karney, "On auxiliary latitudes", Survey Review 56, 2024.
+    References
+    ----------
+    * Karney, C. F. F. (2024). On auxiliary latitudes. Survey Review 56, 165-180.
+      https://doi.org/10.1080/00396265.2023.2217604
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-11 and 3-12, which define it.
+      https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -598,13 +600,12 @@ def geodetic2parametric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, d
     Returns
     -------
     parametric_lat : float
-         parametric latiude
+         parametric latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-31. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -635,13 +636,12 @@ def parametric2geodetic(parametric_lat: FloatLike, ell: Ellipsoid | None = None,
     Returns
     -------
     geodetic_lat : float
-        geodetic latiude
+        geodetic latitude
 
-    Notes
-    -----
-    Equations from J. P. Snyder, "Map Projections - A Working Manual",
-    US Geological Survey Professional Paper 1395, US Government Printing
-    Office, Washington, DC, 1987, pp. 13-18.
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-31. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)

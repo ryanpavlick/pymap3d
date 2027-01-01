@@ -270,15 +270,12 @@ def aer2eci(
 
     Returns
     -------
-
-    Earth Centered Inertial x,y,z
-
     x : array-like float
-        ECEF x coordinate (meters)
+        ECI x coordinate (meters)
     y : array-like float
-        ECEF y coordinate (meters)
+        ECI y coordinate (meters)
     z : array-like float
-        ECEF z coordinate (meters)
+        ECI z coordinate (meters)
     """
 
     x, y, z = aer2ecef(az, el, srange, lat0, lon0, h0, ell, deg=deg)
@@ -320,9 +317,6 @@ def aer2ecef(
 
     Returns
     -------
-
-    ECEF (Earth centered, Earth fixed)  x,y,z
-
     x : array-like float
         ECEF x coordinate (meters)
     y : array-like float

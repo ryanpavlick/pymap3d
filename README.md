@@ -56,6 +56,9 @@ pip install -e .[docs]
 python scripts/build_docs.py
 ```
 
+The text, equations and figures on those pages are in [docs](./docs) and
+[scripts/make_figures.py](./scripts/make_figures.py).
+
 Changes in each version are in the [changelog](./CHANGELOG.md).
 
 ## Usage

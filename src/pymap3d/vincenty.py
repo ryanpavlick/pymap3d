@@ -48,6 +48,8 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
         Geodetic longitude of second point (degrees)
     ell : Ellipsoid, optional
           reference ellipsoid
+    deg : bool, optional
+          degrees input/output  (False: radians in/out)
 
     Results
     -------
@@ -94,6 +96,12 @@ def vdist(lat1, lon1, lat2, lon2, ell: Ellipsoid | None = None, deg: bool = True
          Azimuths FROM the south pole are set to 0 degrees by convention.
      11. Azimuths agree with the Mapping Toolbox, version 2.2 (R14SP3) to within about a hundred-thousandth of a degree, except when traversing to or from a pole, where the convention for this function is described in (10), and except in the cases noted above in (9).
      12. No warranties; use at your own risk.
+
+    References
+    ----------
+    * Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with
+      application of nested equations. Survey Review 23(176), 88-93.
+      https://doi.org/10.1179/sre.1975.23.176.88
     """
 
     lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
@@ -293,7 +301,8 @@ def vreckon(
     This is the Vincenty "forward" solution.
 
     Computes points at a specified azimuth and range in an ellipsoidal earth.
-    Using the reference ellipsoid, travel a given distance along a given azimuth starting at a given initial point,
+    Using the reference ellipsoid, travel a given distance along a given azimuth starting at a given
+    initial point,
     and return the endpoint within a few millimeters of accuracy, using Vincenty's algorithm.
 
     Example:
@@ -344,8 +353,15 @@ def vreckon(
       6. Tested but no warranty. Use at your own risk.
       7. Ver 1.0, Michael Kleder, November 2007. Ver 2.0, Joaquim Luis, September 2008
 
-    Added ellipsoid and vectorized whenever possible. Also, lon2 is always converted to the [-180 180] interval.
+    Added ellipsoid and vectorized whenever possible. Also, lon2 is always converted to the [-180
+    180] interval.
     Joaquim Luis
+
+    References
+    ----------
+    * Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with
+      application of nested equations. Survey Review 23(176), 88-93.
+      https://doi.org/10.1179/sre.1975.23.176.88
     """
 
     lat1, lon1, rng, azim = sequence2array(lat1, lon1, rng, azim)
@@ -481,7 +497,8 @@ def track2(
     deg: bool = True,
 ) -> tuple:
     """
-    computes great circle tracks starting at the point lat1, lon1 and ending at lat2, lon2.
+    Points along the geodesic (shortest path) between two points, like Matlab track2()
+
     track2() REQUIRES NumPy.
 
     Parameters
@@ -510,7 +527,14 @@ def track2(
     lons : list of float
         longitudes of points along track
 
-    Based on code posted to the GMT mailing list in Dec 1999 by Jim Levens and by Jeff Whitaker <jeffrey.s.whitaker@noaa.gov>
+    Based on code posted to the GMT mailing list in Dec 1999 by Jim Levens and by Jeff Whitaker
+    <jeffrey.s.whitaker@noaa.gov>
+
+    References
+    ----------
+    * Vincenty, T. (1975). Direct and inverse solutions of geodesics on the ellipsoid with
+      application of nested equations. Survey Review 23(176), 88-93.
+      https://doi.org/10.1179/sre.1975.23.176.88
     """
 
     if npts < 2:

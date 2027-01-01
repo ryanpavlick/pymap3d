@@ -58,6 +58,11 @@ def track1(
         geodetic longitudes of the points
 
     Arrays of starts give one track each. The first dimension of the results is along the track.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat1, lon1, azim, rng = match_shapes(*sequence2array(lat1, lon1, azim, rng))
@@ -101,6 +106,11 @@ def scircle1(
         geodetic longitudes of the points
 
     Arrays of centers give one circle each. The first dimension of the results is around the circle.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat0, lon0, rng = match_shapes(*sequence2array(lat0, lon0, rng))
@@ -152,6 +162,11 @@ def scircle2(
 
     Arrays give one circle each. The first dimension of the results is around the circle. The given
     point is on the circle, but usually between two of the results.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     radius, _, _ = geodesic_inverse(lat0, lon0, lat1, lon1, ell=ell, deg=deg)
@@ -205,6 +220,11 @@ def ellipse1(
 
     Distances and directions from the center are those of an ellipse in a plane. This is a true
     ellipse only if it is small compared to the Earth.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat0, lon0, semimajor, semiminor, azim = match_shapes(

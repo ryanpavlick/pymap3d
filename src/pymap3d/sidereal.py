@@ -30,9 +30,8 @@ def datetime2sidereal(
     """
     Convert ``datetime`` to local sidereal time
 
-    from D. Vallado "Fundamentals of Astrodynamics and Applications"
-
-
+    Parameters
+    ----------
     time : datetime.datetime
         time to convert
     lon_radians : array-like float
@@ -47,6 +46,11 @@ def datetime2sidereal(
 
     tsr : array-like float
         Local sidereal time
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
     """
 
     if isinstance(time, (tuple, list)):
@@ -100,9 +104,6 @@ def juliandate(time: datetime) -> float:
     """
     Python datetime to Julian time (days since Jan 1, 4713 BCE)
 
-    from D.Vallado Fundamentals of Astrodynamics and Applications p.187
-     and J. Meeus Astronomical Algorithms 1991 Eqn. 7.1 pg. 61
-
     Parameters
     ----------
 
@@ -114,6 +115,12 @@ def juliandate(time: datetime) -> float:
 
     jd : float
         Julian date (days since Jan 1, 4713 BCE)
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press, p. 187.
+    * Meeus, J. (1991). Astronomical Algorithms. Willmann-Bell, eq. 7.1, p. 61.
     """
     if isinstance(time, (tuple, list)):
         return list(map(juliandate, time))
@@ -124,8 +131,6 @@ def juliandate(time: datetime) -> float:
 def greenwichsrt(Jdate: float):
     """
     Convert Julian time to sidereal time
-
-    D. Vallado Ed. 4
 
     Parameters
     ----------
@@ -138,6 +143,11 @@ def greenwichsrt(Jdate: float):
 
     tsr : float
         Sidereal time
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
     """
     if isinstance(Jdate, (tuple, list)):
         return list(map(greenwichsrt, Jdate))

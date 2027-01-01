@@ -46,7 +46,31 @@ __all__ = [
 
 def enu2dca(e: FloatLike, n: FloatLike, u: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts ENU (East, North, Up) coordinates to DCA (Downrange, Crossrange, Above).
+    East, north, up to downrange, crossrange, above
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    e : array-like float
+        east [meters]
+    n : array-like float
+        north [meters]
+    u : array-like float
+        up [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
     """
 
     if deg:
@@ -60,7 +84,31 @@ def enu2dca(e: FloatLike, n: FloatLike, u: FloatLike, heading: FloatLike, deg: b
 
 def dca2enu(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts DCA (Downrange, Crossrange, Above) coordinates to ENU (East, North, Up).
+    Downrange, crossrange, above to east, north, up
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    e : array-like float
+        east [meters]
+    n : array-like float
+        north [meters]
+    u : array-like float
+        up [meters]
     """
 
     if deg:
@@ -74,7 +122,31 @@ def dca2enu(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, 
 
 def dca2ned(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts DCA (Downrange, Crossrange, Above) coordinates to NED (North, East, Down).
+    Downrange, crossrange, above to north, east, down
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    n : array-like float
+        north [meters]
+    e : array-like float
+        east [meters]
+    d : array-like float
+        down [meters]
     """
     e, n, u = dca2enu(dr, cr, above, heading, deg=deg)
     return n, e, -u
@@ -82,7 +154,31 @@ def dca2ned(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, 
 
 def ned2dca(n: FloatLike, e: FloatLike, d: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts NED (North, East, Down) coordinates to DCA (Downrange, Crossrange, Above).
+    North, east, down to downrange, crossrange, above
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    n : array-like float
+        north [meters]
+    e : array-like float
+        east [meters]
+    d : array-like float
+        down [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
     """
     dr, cr, above = enu2dca(e, n, -d, heading, deg=deg)
     return dr, cr, above
@@ -100,7 +196,39 @@ def ecef2dca(
     deg: bool = True,
 ):
     """
-    Converts ECEF (Earth-Centered, Earth-Fixed) coordinates to DCA (Downrange, Crossrange, Above).
+    ECEF to downrange, crossrange, above from an observer
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
     """
 
     e, n, u = ecef2enu(x, y, z, lat0, lon0, h0, ell, deg=deg)
@@ -119,7 +247,39 @@ def dca2ecef(
     deg: bool = True,
 ):
     """
-    Converts DCA (Downrange, Crossrange, Above) coordinates to ECEF (Earth-Centered, Earth-Fixed) coordinates.
+    Downrange, crossrange, above to ECEF from an observer
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
     """
 
     e, n, u = dca2enu(dr, cr, above, heading, deg=deg)
@@ -138,7 +298,39 @@ def geodetic2dca(
     deg: bool = True,
 ):
     """
-    Converts geodetic coordinates (latitude, longitude, altitude) to DCA (Downrange, Crossrange, Above) coordinates.
+    Geodetic coordinates to downrange, crossrange, above from an observer
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        longitude of the target
+    h : array-like float
+        altitude of the target above the ellipsoid [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
     """
     e, n, u = geodetic2enu(lat, lon, h, lat0, lon0, h0, ell, deg=deg)
     return enu2dca(e, n, u, heading, deg=deg)
@@ -156,7 +348,39 @@ def dca2geodetic(
     deg: bool = True,
 ):
     """
-    Converts DCA (Downrange, Crossrange, Above) coordinates to geodetic coordinates (latitude, longitude, altitude).
+    Downrange, crossrange, above to geodetic coordinates from an observer
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        longitude of the target
+    alt : array-like float
+        altitude of the target above the ellipsoid [meters]
     """
     e, n, u = dca2enu(dr, cr, above, heading, deg=deg)
     return enu2geodetic(e, n, u, lat0, lon0, h0, ell, deg=deg)
@@ -164,7 +388,31 @@ def dca2geodetic(
 
 def aer2dca(az: FloatLike, el: FloatLike, srange: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts AER (Azimuth, Elevation, Range) coordinates to DCA (Downrange, Crossrange, Above).
+    Azimuth, elevation, slant range to downrange, crossrange, above
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    az : array-like float
+        azimuth clockwise from north
+    el : array-like float
+        elevation above the horizontal
+    srange : array-like float
+        slant range [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
     """
     e, n, u = aer2enu(az, el, srange, deg=deg)
     return enu2dca(e, n, u, heading, deg=deg)
@@ -172,7 +420,31 @@ def aer2dca(az: FloatLike, el: FloatLike, srange: FloatLike, heading: FloatLike,
 
 def dca2aer(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, deg: bool = True):
     """
-    Converts DCA (Downrange, Crossrange, Above) coordinates to AER (Azimuth, Elevation, Range).
+    Downrange, crossrange, above to azimuth, elevation, slant range
+
+    Downrange is along the heading, and crossrange is positive to the left of it.
+
+    Parameters
+    ----------
+    dr : array-like float
+        downrange, along the heading [meters]
+    cr : array-like float
+        crossrange, positive to the left of the heading [meters]
+    above : array-like float
+        above the observer [meters]
+    heading : array-like float
+        heading of the downrange axis, clockwise from north
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    az : array-like float
+        azimuth clockwise from north
+    el : array-like float
+        elevation above the horizontal
+    srange : array-like float
+        slant range [meters]
     """
     e, n, u = dca2enu(dr, cr, above, heading, deg=deg)
     return enu2aer(e, n, u, deg=deg)

@@ -45,9 +45,6 @@ def geodetic2spherical(
 
     Returns
     -------
-
-    Geocentric spherical (spherical latitude, longitude, radius
-
     lat : array-like float
         target spherical latitude
     lon : array-like float
@@ -55,10 +52,11 @@ def geodetic2spherical(
     radius : array-like float
         target distance to the geocenter (meters)
 
-    based on:
-    Vermeille, H., 2002. Direct transformation from geocentric coordinates to
-    geodetic coordinates. Journal of Geodesy. 76. 451-454.
-    doi:10.1007/s00190-002-0273-6
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Ellipsoidal and
+      Cartesian coordinates conversion. Navipedia, ESA.
+      https://gssc.esa.int/navipedia/index.php/Ellipsoidal_and_Cartesian_Coordinates_Conversion
     """
 
     ell = resolve_ellipsoid(ell)
@@ -124,10 +122,10 @@ def spherical2geodetic(
     alt : array-like float
         target altitude above geodetic ellipsoid (meters)
 
-    based on:
-    Vermeille, H., 2002. Direct transformation from geocentric coordinates to
-    geodetic coordinates. Journal of Geodesy. 76. 451-454.
-    doi:10.1007/s00190-002-0273-6
+    References
+    ----------
+    * Vermeille, H. (2002). Direct transformation from geocentric coordinates to geodetic
+      coordinates. Journal of Geodesy 76, 451-454. https://doi.org/10.1007/s00190-002-0273-6
     """
 
     ell = resolve_ellipsoid(ell)

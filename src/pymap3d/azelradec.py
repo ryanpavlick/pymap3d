@@ -31,7 +31,7 @@ def azel2radec(
     Parameters
     ----------
     az_deg : array-like float
-         azimuth [degrees clockwize from North]
+         azimuth [degrees clockwise from North]
     el_deg : array-like float
              elevation [degrees above horizon (neglecting aberration)]
     lat_deg : array-like float
@@ -42,13 +42,20 @@ def azel2radec(
            time of observation. Use one time for all, or one time per direction or observer.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
 
     Returns
     -------
     ra_deg : array-like float
-         ecliptic right ascension (degress)
+         right ascension (degrees)
     dec_deg : array-like float
-         ecliptic declination (degrees)
+         declination (degrees)
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press, section 4.4, without Astropy.
     """
 
     if force_non_astropy or not have_astropy():
@@ -117,9 +124,9 @@ def radec2azel(
     Parameters
     ----------
     ra_deg : array-like float
-         ecliptic right ascension (degress)
+         right ascension (degrees)
     dec_deg : array-like float
-         ecliptic declination (degrees)
+         declination (degrees)
     lat_deg : array-like float
               observer latitude [-90, 90]
     lon_deg : array-like float
@@ -128,13 +135,20 @@ def radec2azel(
            time of observation. Use one time for all, or one time per direction or observer.
     force_non_astropy : bool
         if True, force use of less accurate Numpy implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
 
     Returns
     -------
     az_deg : array-like float
-             azimuth [degrees clockwize from North]
+             azimuth [degrees clockwise from North]
     el_deg : array-like float
              elevation [degrees above horizon (neglecting aberration)]
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press, section 4.4, without Astropy.
     """
 
     if force_non_astropy or not have_astropy():
@@ -154,7 +168,7 @@ def radec2azel_astropy(
     time: TimesLike,
 ) -> tuple:
     """
-    rade2azel using Astropy
+    radec2azel using Astropy
     see radec2azel() for description
     """
 

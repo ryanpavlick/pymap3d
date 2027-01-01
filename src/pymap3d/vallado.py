@@ -84,6 +84,8 @@ def azel2radec(
     time : datetime.datetime, or a list or array of these
         time of observation (UTC). Use one time for all, or one time per direction or observer.
 
+    delta_ut1 : float, optional
+        UT1-UTC [seconds]
 
     Results
     -------
@@ -93,8 +95,10 @@ def azel2radec(
     dec_deg : array-like float
         J2000 declination of target [degrees]
 
-    from D.Vallado Fundamentals of Astrodynamics and Applications
-    p.258-259
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press, pp. 258-259 and algorithm 28, p. 268.
     """
 
     az_deg, el_deg, lat_deg, lon_deg = sequence2array(az_deg, el_deg, lat_deg, lon_deg)
@@ -147,6 +151,8 @@ def radec2azel(
         observer WGS84 longitude [degrees]
     time : datetime.datetime, or a list or array of these
         time of observation (UTC). Use one time for all, or one time per direction or observer.
+    delta_ut1 : float, optional
+        UT1-UTC [seconds]
 
     Results
     -------
@@ -156,9 +162,10 @@ def radec2azel(
     el_deg : array-like float
         elevation above horizon to point [degrees]
 
-
-    from D. Vallado "Fundamentals of Astrodynamics and Applications "
-       4th Edition Ch. 4.4 pg. 266-268
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press, section 4.4, pp. 266-268.
     """
     ra_deg, dec_deg, lat_deg, lon_deg = sequence2array(ra_deg, dec_deg, lat_deg, lon_deg)
     _check_latitude(lat_deg)

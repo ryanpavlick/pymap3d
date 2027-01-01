@@ -2,21 +2,16 @@
 PyMap3D provides coordinate transforms and geodesy functions with a similar API
 to the Matlab Mapping Toolbox, but was of course independently derived.
 
-For all functions, the default units are:
+The default units of all functions are:
 
-distance : float
-    METERS
-angles : float
-    DEGREES
-time : datetime.datetime
-    UTC time of observation
+* distance: meters
+* angles: degrees. Use radians with ``deg=False``.
+* time: ``datetime.datetime`` in UTC
 
 These functions may be used with any planetary body, provided the appropriate
-reference ellipsoid is defined. The default ellipsoid is WGS-84
+reference ellipsoid is defined. The default ellipsoid is WGS84.
 
-deg : bool = True means degrees. False = radians.
-
-Most functions accept scalar float or NumPy NDArray.
+Most functions accept scalar float or NumPy arrays.
 
 Other languages
 ---------------
@@ -25,6 +20,8 @@ Companion packages exist for:
 
 * Matlab / GNU Octave: [Matmap3D](https://github.com/geospace-code/matmap3d)
 * Fortran: [Maptran3D](https://github.com/geospace-code/maptran3d)
+* Rust: [map_3d](https://github.com/gberrante/map_3d)
+* C++: [cppmap3d](https://github.com/ClancyWalters/cppmap3d)
 """
 
 __version__ = "3.2.0"

@@ -42,6 +42,11 @@ def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True):
     along : array of float, or list if NumPy isn't available
         ground distance along the path [meters]. The first is zero, and the last is the length of the
         path.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     total = 0.0
@@ -84,7 +89,13 @@ def path_points(
     azim : array-like float
         azimuth of the path, clockwise from north. Where the path turns, this is the new direction.
 
-    Values are NaN before the start and after the end of the path. ``path_length()`` gives its length.
+    Values are NaN before the start and after the end of the path. ``path_length()`` gives its
+    length.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     (along,) = sequence2array(along)
@@ -150,6 +161,11 @@ def path_nearest(
         ground distance to the path [meters]
     along : array-like float
         ground distance along the path, from its first point to the nearest point [meters]
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat0, lon0 = match_shapes(*sequence2array(lat0, lon0))

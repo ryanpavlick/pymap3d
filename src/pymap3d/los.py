@@ -196,6 +196,10 @@ def ray_intersection(
 
     Values are NaN if the ray does not meet the surface. From below the surface, this is where the
     ray comes out.
+
+    The axes of the ellipsoid are scaled so that it is a unit sphere, and the quadratic equation for
+    the
+    distance is solved. For ``alt``, this is repeated with adjusted axes.
     """
 
     ell = resolve_ellipsoid(ell)

@@ -57,24 +57,102 @@ __all__ = [
 
 def body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
     """
-    Rotation matrix that maps NED coordinates into the body frame.
+    Rotation matrix that maps north, east, down vectors into body axes
 
-    The body frame uses aerospace axes: x forward, y right, z down.
-    Positive yaw turns right, positive pitch is nose up, and positive
-    roll is right wing down.
+    The same as ``ned2body_matrix()``. Body axes are x forward, y right, z down. Yaw, pitch and roll
+    are always relative to north, east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
     """
 
     return _ned2body_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def ned2body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps NED coordinates into the body frame."""
+    """
+    Rotation matrix that maps north, east, down vectors into body axes (forward, right, down)
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _ned2body_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def body2ned_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps body coordinates into NED."""
+    """
+    Rotation matrix that maps body axes (forward, right, down) vectors into north, east, down
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _body2ned_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
@@ -149,85 +227,517 @@ def matrix2ypr(matrix, *, direction: str = "ned2body", deg: bool = True) -> tupl
 
 
 def enu2body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps ENU coordinates into the body frame."""
+    """
+    Rotation matrix that maps east, north, up vectors into body axes (forward, right, down)
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _enu2body_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def body2enu_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps body coordinates into ENU."""
+    """
+    Rotation matrix that maps body axes (forward, right, down) vectors into east, north, up
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _body2enu_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def sez2body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps SEZ coordinates into the body frame."""
+    """
+    Rotation matrix that maps south, east, zenith vectors into body axes (forward, right, down)
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _sez2body_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def body2sez_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps body coordinates into SEZ."""
+    """
+    Rotation matrix that maps body axes (forward, right, down) vectors into south, east, zenith
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _body2sez_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def nwu2body_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps NWU coordinates into the body frame."""
+    """
+    Rotation matrix that maps north, west, up vectors into body axes (forward, right, down)
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _nwu2body_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def body2nwu_matrix(yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Rotation matrix that maps body coordinates into NWU."""
+    """
+    Rotation matrix that maps body axes (forward, right, down) vectors into north, west, up
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
+
+    References
+    ----------
+    * Conversion between quaternions and Euler angles. Wikipedia.
+      https://en.wikipedia.org/wiki/Conversion_between_quaternions_and_Euler_angles
+    """
 
     return _body2nwu_rotation(yaw, pitch, roll, sequence=sequence, deg=deg)
 
 
 def ned2body(n, e, d, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert NED coordinates into body coordinates."""
+    """
+    North, east, down to body axes
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    n : array-like float
+        north [meters]
+    e : array-like float
+        east [meters]
+    d : array-like float
+        down [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     return _matvec3(ned2body_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (n, e, d))
 
 
 def body2ned(xb, yb, zb, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert body coordinates into NED."""
+    """
+    Body axes to north, east, down
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    n : array-like float
+        north [meters]
+    e : array-like float
+        east [meters]
+    d : array-like float
+        down [meters]
+    """
 
     return _matvec3(body2ned_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (xb, yb, zb))
 
 
 def enu2body(e, n, u, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert ENU coordinates into body coordinates."""
+    """
+    East, north, up to body axes
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    e : array-like float
+        east [meters]
+    n : array-like float
+        north [meters]
+    u : array-like float
+        up [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     return _matvec3(enu2body_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (e, n, u))
 
 
 def body2enu(xb, yb, zb, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert body coordinates into ENU."""
+    """
+    Body axes to east, north, up
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    e : array-like float
+        east [meters]
+    n : array-like float
+        north [meters]
+    u : array-like float
+        up [meters]
+    """
 
     return _matvec3(body2enu_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (xb, yb, zb))
 
 
 def sez2body(s, e, z, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert SEZ coordinates into body coordinates."""
+    """
+    South, east, zenith to body axes
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     return _matvec3(sez2body_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (s, e, z))
 
 
 def body2sez(xb, yb, zb, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert body coordinates into SEZ."""
+    """
+    Body axes to south, east, zenith
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    """
 
     return _matvec3(body2sez_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (xb, yb, zb))
 
 
 def nwu2body(n, w, u, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert NWU coordinates into body coordinates."""
+    """
+    North, west, up to body axes
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    n : array-like float
+        north [meters]
+    w : array-like float
+        west [meters]
+    u : array-like float
+        up [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     return _matvec3(nwu2body_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (n, w, u))
 
 
 def body2nwu(xb, yb, zb, yaw, pitch, roll, sequence: str = "zyx", deg: bool = True):
-    """Convert body coordinates into NWU."""
+    """
+    Body axes to north, west, up
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    n : array-like float
+        north [meters]
+    w : array-like float
+        west [meters]
+    u : array-like float
+        up [meters]
+    """
 
     return _matvec3(body2nwu_matrix(yaw, pitch, roll, sequence=sequence, deg=deg), (xb, yb, zb))
 
@@ -247,7 +757,51 @@ def ecef2body(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert a target ECEF point into body coordinates."""
+    """
+    ECEF coordinates of a target to its position in the body axes of a vehicle
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate of the target [meters]
+    y : array-like float
+        y ECEF coordinate of the target [meters]
+    z : array-like float
+        z ECEF coordinate of the target [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     if frame == "ned":
         n, e, d = ecef2ned(x, y, z, lat0, lon0, h0, ell, deg=deg)
@@ -280,7 +834,51 @@ def body2ecef(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert body coordinates into a target ECEF point."""
+    """
+    Position in the body axes of a vehicle to ECEF coordinates
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    """
 
     if frame == "ned":
         n, e, d = body2ned(xb, yb, zb, yaw, pitch, roll, sequence=sequence, deg=deg)
@@ -311,7 +909,47 @@ def ecef2bodyv(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert an ECEF vector into body coordinates."""
+    """
+    Rotate a vector, such as a velocity, from ECEF to body axes
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF component
+    y : array-like float
+        y ECEF component
+    z : array-like float
+        z ECEF component
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    xb : array-like float
+        forward component
+    yb : array-like float
+        right component
+    zb : array-like float
+        down component, relative to the vehicle
+    """
 
     rotation = _ecef2body_rotation(
         lat0, lon0, yaw, pitch, roll, sequence=sequence, frame=frame, deg=deg
@@ -332,7 +970,47 @@ def body2ecefv(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert a body-frame vector into ECEF."""
+    """
+    Rotate a vector, such as a velocity, from body axes to ECEF
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward component
+    yb : array-like float
+        right component
+    zb : array-like float
+        down component, relative to the vehicle
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    x : array-like float
+        x ECEF component
+    y : array-like float
+        y ECEF component
+    z : array-like float
+        z ECEF component
+    """
 
     rotation = _body2ecef_rotation(
         lat0, lon0, yaw, pitch, roll, sequence=sequence, frame=frame, deg=deg
@@ -355,7 +1033,51 @@ def geodetic2body(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert a target geodetic point into body coordinates."""
+    """
+    Geodetic coordinates of a target to its position in the body axes of a vehicle
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        longitude of the target
+    h : array-like float
+        altitude of the target above the ellipsoid [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    """
 
     if frame == "ned":
         n, e, d = geodetic2ned(lat, lon, h, lat0, lon0, h0, ell, deg=deg)
@@ -388,7 +1110,51 @@ def body2geodetic(
     sequence: str = "zyx",
     deg: bool = True,
 ):
-    """Convert body coordinates into a target geodetic point."""
+    """
+    Position in the body axes of a vehicle to geodetic coordinates
+
+    Body axes are x forward, y right, z down. Yaw, pitch and roll are always relative to north,
+    east, down.
+
+    Parameters
+    ----------
+    xb : array-like float
+        forward [meters]
+    yb : array-like float
+        right [meters]
+    zb : array-like float
+        down, relative to the vehicle [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    frame : str, optional
+        local axes used on the way: "ned", "enu", "sez" or "nwu". The result is the same for all, as yaw,
+        pitch and roll are always relative to north, east, down.
+    sequence : str, optional
+        order of rotations. Only "zyx" is supported: yaw, then pitch, then roll.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        longitude of the target
+    alt : array-like float
+        altitude of the target above the ellipsoid [meters]
+    """
 
     if frame == "ned":
         n, e, d = body2ned(xb, yb, zb, yaw, pitch, roll, sequence=sequence, deg=deg)

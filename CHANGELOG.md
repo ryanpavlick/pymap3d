@@ -78,12 +78,15 @@ Check these before upgrading from 3.2.0.
 * The ECI functions work without NumPy.
 * Command-line interface: `python -m pymap3d -h`.
 * Type annotations are available to type checkers (`py.typed`).
+* API documentation: parameters and results of all functions, sources of equations, equations and figures.
 
 ### Fixed
 
+* `geodetic2conformal()`: an array with a latitude of 90 degrees gave a single 90 instead of an array.
 * The command-line interface works with Python 3.9.
 * Missing times (NaT) give NaN with older versions of Astropy too.
 * `ecef2geodetic()`: latitude error that grew with altitude, tens of meters at GNSS altitude.
+* `ecef2geodetic()`: NaN near the center of the Earth on 32-bit ARM, from rounding.
 * `ecef2geodetic()`: integer overflow that gave NaN for int32 input.
 * `vdist()`: identical or nearly antipodal pairs no longer affect other pairs in the same array.
 * `vdist()`: nearly antipodal points, which had errors up to 66 km in distance and 80 degrees in azimuth.

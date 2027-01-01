@@ -45,6 +45,12 @@ def areaquad(
     -------
     area : array-like float
         area [meters^2]
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 3-12, which gives the area from the equator.
+      https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)

@@ -4,7 +4,9 @@ Build the HTML API documentation with pdoc
     pip install -e .[docs]
     python scripts/build_docs.py
 
-The default output directory is "site", which Git ignores.
+The default output directory is "site", which Git ignores. Text, equations and figures in the "docs"
+directory are added to the pages of the modules. Equations are drawn by MathJax, which the browser
+downloads, so they need an internet connection.
 """
 
 from __future__ import annotations
@@ -20,9 +22,15 @@ import pdoc
 import pdoc.render
 
 import pymap3d
+from make_figures import make_figures
+
+DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 # some docstrings use the heading "Results", but numpydoc only recognizes "Returns"
 RESULTS = re.compile(r"^([ \t]*)Results[ \t]*\n[ \t]*-{3,}[ \t]*$", re.MULTILINE)
+
+# sections that are lists of names
+LISTS = ("Parameters", "Returns", "Attributes")
 
 
 def public_modules() -> list[str]:
@@ -34,10 +42,46 @@ def public_modules() -> list[str]:
     ]
 
 
+def fix_docstring(doc: str) -> str:
+    """Make numpydoc sections that pdoc recognizes"""
+    lines: list[str] = []
+    in_list = False
+    source = RESULTS.sub(r"\1Returns\n\1-------", inspect.cleandoc(doc)).split("\n")
+    for i, line in enumerate(source):
+        following = source[i + 1] if i + 1 < len(source) else ""
+        if following.startswith("---"):
+            in_list = line.strip() in LISTS
+        elif in_list and line and line[0].isalpha() and not source[i - 1]:
+            # text after the list would become an item of the list
+            if " : " not in line and ": " not in line and not following.startswith(" "):
+                lines += ["Notes", "-----"]
+                in_list = False
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def fix_headings(module) -> None:
     for obj in vars(module).values():
-        if inspect.isfunction(obj) and obj.__doc__:
-            obj.__doc__ = RESULTS.sub(r"\1Returns\n\1-------", obj.__doc__)
+        if getattr(obj, "__module__", None) != module.__name__ or not obj.__doc__:
+            continue
+        if inspect.isfunction(obj):
+            obj.__doc__ = fix_docstring(obj.__doc__)
+        elif inspect.isclass(obj):
+            for member in (obj, *filter(inspect.isfunction, vars(obj).values())):
+                if member.__doc__:
+                    member.__doc__ = fix_docstring(member.__doc__)
+
+
+def add_guide(name: str, module) -> None:
+    """Add docs/MODULE.md to the docstring of the module"""
+    guide = DOCS / f"{name.rpartition('.')[2]}.md"
+    if guide.is_file():
+        text = guide.read_text(encoding="utf-8")
+        text = text.replace("\\", "\\\\")  # Markdown removes one of these
+        if name != "pymap3d":
+            # pages of submodules are one directory down
+            text = text.replace("](figures/", "](../figures/")
+        module.__doc__ = f"{inspect.cleandoc(module.__doc__ or '')}\n\n{text}"
 
 
 def main() -> None:
@@ -47,10 +91,15 @@ def main() -> None:
 
     names = public_modules()
     for name in names:
-        fix_headings(importlib.import_module(name))
+        module = importlib.import_module(name)
+        fix_headings(module)
+        add_guide(name, module)
 
-    pdoc.render.configure(docformat="numpy", footer_text=f"pymap3d {pymap3d.__version__}")
+    pdoc.render.configure(
+        docformat="numpy", math=True, footer_text=f"pymap3d {pymap3d.__version__}"
+    )
     pdoc.pdoc(*names, output_directory=output)
+    make_figures(output / "figures")
     print(f"Documented {len(names)} modules in {output.resolve()}")
 
 

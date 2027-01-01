@@ -99,7 +99,35 @@ def lvlh2ecef_matrix(
     ell: Ellipsoid | None = None,
 ) -> tuple:
     """
-    Rotation matrix that maps vectors in orbit axes into ECEF. See ``ecef2lvlh_matrix()``.
+    Rotation matrix that maps vectors in orbit axes (forward, right, down) into ECEF
+
+    The inverse of ``ecef2lvlh_matrix()``, which has more details.
+
+    Parameters
+    ----------
+    x : array-like float
+        satellite x ECEF coordinate [meters]
+    y : array-like float
+        satellite y ECEF coordinate [meters]
+    z : array-like float
+        satellite z ECEF coordinate [meters]
+    vx : array-like float
+        satellite velocity, x ECEF component [meters/second]
+    vy : array-like float
+        satellite velocity, y ECEF component [meters/second]
+    vz : array-like float
+        satellite velocity, z ECEF component [meters/second]
+    nadir : str, optional
+        "geodetic" or "geocentric", as in ``ecef2lvlh_matrix()``
+    rotation_rate : float, optional
+        rotation rate of the planet [radians/second], to use the inertial velocity
+    ell : Ellipsoid, optional
+        reference ellipsoid, for geodetic nadir
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
     """
 
     return _transpose3(ecef2lvlh_matrix(x, y, z, vx, vy, vz, nadir, rotation_rate, ell))
@@ -168,8 +196,31 @@ def vnb2ecef_matrix(
     rotation_rate: float = 0.0,
 ) -> tuple:
     """
-    Rotation matrix that maps vectors in velocity-aligned orbit axes into ECEF.
-    See ``ecef2vnb_matrix()``.
+    Rotation matrix that maps vectors in velocity-aligned orbit axes (V, N, B) into ECEF
+
+    The inverse of ``ecef2vnb_matrix()``, which has more details.
+
+    Parameters
+    ----------
+    x : array-like float
+        satellite x ECEF coordinate [meters]
+    y : array-like float
+        satellite y ECEF coordinate [meters]
+    z : array-like float
+        satellite z ECEF coordinate [meters]
+    vx : array-like float
+        satellite velocity, x ECEF component [meters/second]
+    vy : array-like float
+        satellite velocity, y ECEF component [meters/second]
+    vz : array-like float
+        satellite velocity, z ECEF component [meters/second]
+    rotation_rate : float, optional
+        rotation rate of the planet [radians/second], to use the inertial velocity
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if the inputs are.
     """
 
     return _transpose3(ecef2vnb_matrix(x, y, z, vx, vy, vz, rotation_rate))

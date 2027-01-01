@@ -1,4 +1,4 @@
-"""isometric latitude, meridian distance"""
+"""Loxodromes (rhumb lines), and distance along meridians and parallels"""
 
 from __future__ import annotations
 
@@ -54,6 +54,11 @@ def meridian_dist(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True
     -------
     dist : array-like float
          distance (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-20 to 3-23. https://doi.org/10.3133/pp1395
     """
     return meridian_arc(0.0, lat, ell, deg)
 
@@ -80,6 +85,11 @@ def meridian_arc(
     -------
     dist : array-like float
          distance (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-20 to 3-23. https://doi.org/10.3133/pp1395
     """
 
     if deg:
@@ -144,19 +154,13 @@ def loxodrome_inverse(
     az12 : array-like float
         azimuth of loxodrome (degrees/radians)
 
-    Based on Deakin, R.E., 2010, 'The Loxodrome on an Ellipsoid', Lecture Notes,
-    School of Mathematical and Geospatial Sciences, RMIT University, January 2010
-
-    [1] Bowring, B.R., 1985, 'The geometry of the loxodrome on the
-    ellipsoid', The Canadian Surveyor, Vol. 39, No. 3, Autumn 1985,
-    pp.223-230.
-    [2] Snyder, J.P., 1987, Map Projections-A Working Manual. U.S.
-    Geological Survey Professional Paper 1395. Washington, DC: U.S.
-    Government Printing Office, pp.15-16 and pp. 44-45.
-    [3] Thomas, P.D., 1952, Conformal Projections in Geodesy and
-    Cartography, Special Publication No. 251, Coast and Geodetic
-    Survey, U.S. Department of Commerce, Washington, DC: U.S.
-    Government Printing Office, p. 66.
+    References
+    ----------
+    * Deakin, R. E. (2010). The Loxodrome on an Ellipsoid. Lecture notes, RMIT University.
+    * Bowring, B. R. (1985). The geometry of the loxodrome on the ellipsoid. The Canadian
+      Surveyor 39(3), 223-230. https://doi.org/10.1139/tcs-1985-0025
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, pp. 15 and 46-47. https://doi.org/10.3133/pp1395
     """
 
     if deg:
@@ -230,6 +234,12 @@ def loxodrome_direct(
         final geodetic latitude (degrees)
     lon2 : array-like float
         final geodetic longitude (degrees)
+
+    References
+    ----------
+    * Deakin, R. E. (2010). The Loxodrome on an Ellipsoid. Lecture notes, RMIT University.
+    * Bowring, B. R. (1985). The geometry of the loxodrome on the ellipsoid. The Canadian
+      Surveyor 39(3), 223-230. https://doi.org/10.1139/tcs-1985-0025
     """
 
     if deg:
@@ -307,6 +317,11 @@ def departure(
     -------
     dist: float
         ground distance (meters)
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 4-21. https://doi.org/10.3133/pp1395
     """
     if deg:
         lon1, lon2, lat = radians(lon1), radians(lon2), radians(lat)
@@ -340,6 +355,14 @@ def meanm(lat: NDArray, lon: NDArray, ell: Ellipsoid | None = None, deg: bool = 
     -------
     latbar, lonbar: float
         geographic mean latitude, longitude
+
+    This is the direction of the mean of unit vectors on the sphere of equal area (authalic
+    latitude).
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-11 and 3-12. https://doi.org/10.3133/pp1395
     """
 
     if deg:

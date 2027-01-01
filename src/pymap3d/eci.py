@@ -90,6 +90,15 @@ def eci2ecef(
         y ECEF coordinate
     z_ecef : array-like float
         z ECEF coordinate
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     if not force_non_astropy and have_astropy():
@@ -187,6 +196,15 @@ def ecef2eci(
         y ECI coordinate
     z_eci : array-like float
         z ECI coordinate
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     if not force_non_astropy and have_astropy():
@@ -264,6 +282,15 @@ def eci2ecef_matrix(
     -------
     matrix : tuple
         3x3 rotation matrix. Its elements are arrays if there is more than one time.
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     if not force_non_astropy and have_astropy():
@@ -290,7 +317,36 @@ def ecef2eci_matrix(
     yp: float = 0.0,
 ) -> tuple:
     """
-    Rotation matrix that maps ECEF vectors into ECI. See ``eci2ecef_matrix()``.
+    Rotation matrix that maps ECEF vectors into ECI
+
+    The inverse of ``eci2ecef_matrix()``, which has more details.
+
+    Parameters
+    ----------
+    time : datetime.datetime, or a list or array of these
+        time (UTC)
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if there is more than one time.
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     return transpose3(
@@ -313,12 +369,60 @@ def eci2ecef_state(
     yp: float = 0.0,
 ) -> tuple:
     """
-    Transform an ECI position/velocity state to ECEF.
+    ECI position and velocity to ECEF
 
-    Velocity transforms depend on both position and velocity because ECEF rotates
-    with the Earth.
+    Velocity depends on position too, because ECEF rotates with the Earth. ECEF velocity is relative
+    to
+    the rotating Earth, so that of a point on the ground is zero.
 
-    ``time`` is one UTC time for all points, or a list or array with one time per point.
+    Parameters
+    ----------
+    x : array-like float
+        x ECI coordinate [meters]
+    y : array-like float
+        y ECI coordinate [meters]
+    z : array-like float
+        z ECI coordinate [meters]
+    vx : array-like float
+        x ECI velocity [meters/second]
+    vy : array-like float
+        y ECI velocity [meters/second]
+    vz : array-like float
+        z ECI velocity [meters/second]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    vx : array-like float
+        x ECEF velocity [meters/second]
+    vy : array-like float
+        y ECEF velocity [meters/second]
+    vz : array-like float
+        z ECEF velocity [meters/second]
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     if not force_non_astropy and have_astropy():
@@ -420,12 +524,60 @@ def ecef2eci_state(
     yp: float = 0.0,
 ) -> tuple:
     """
-    Transform an ECEF position/velocity state to ECI.
+    ECEF position and velocity to ECI
 
-    Velocity transforms depend on both position and velocity because ECEF rotates
-    with the Earth.
+    Velocity depends on position too, because ECEF rotates with the Earth. ECEF velocity is relative
+    to
+    the rotating Earth, so that of a point on the ground is zero.
 
-    ``time`` is one UTC time for all points, or a list or array with one time per point.
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    vx : array-like float
+        x ECEF velocity [meters/second]
+    vy : array-like float
+        y ECEF velocity [meters/second]
+    vz : array-like float
+        z ECEF velocity [meters/second]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    x : array-like float
+        x ECI coordinate [meters]
+    y : array-like float
+        y ECI coordinate [meters]
+    z : array-like float
+        z ECI coordinate [meters]
+    vx : array-like float
+        x ECI velocity [meters/second]
+    vy : array-like float
+        y ECI velocity [meters/second]
+    vz : array-like float
+        z ECI velocity [meters/second]
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     if not force_non_astropy and have_astropy():
@@ -554,6 +706,15 @@ def eci2ecef_accel(
     -------
     x, y, z, vx, vy, vz, ax, ay, az : array-like float
         ECEF position, velocity and acceleration
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     x, y, z, vx, vy, vz, ax, ay, az = match_shapes(
@@ -588,7 +749,8 @@ def ecef2eci_accel(
     """
     Transform ECEF position, velocity and acceleration to ECI.
 
-    ECEF velocity and acceleration are relative to the rotating Earth. Those of a point on the ground
+    ECEF velocity and acceleration are relative to the rotating Earth. Those of a point on the
+    ground
     are zero.
 
     Parameters
@@ -610,6 +772,15 @@ def ecef2eci_accel(
     -------
     x, y, z, vx, vy, vz, ax, ay, az : array-like float
         ECI position, velocity and acceleration
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
     """
 
     x, y, z, vx, vy, vz, ax, ay, az = (
@@ -694,6 +865,11 @@ def teme2ecef(
         y ECEF coordinate
     z_ecef : array-like float
         z ECEF coordinate
+
+    References
+    ----------
+    * Vallado, D. A., Crawford, P., Hujsak, R., and Kelso, T. S. (2006). Revisiting Spacetrack
+      Report #3. AIAA 2006-6753. https://doi.org/10.2514/6.2006-6753
     """
 
     if not force_non_astropy and have_astropy():
@@ -748,6 +924,11 @@ def ecef2teme(
         y TEME coordinate
     z_teme : array-like float
         z TEME coordinate
+
+    References
+    ----------
+    * Vallado, D. A., Crawford, P., Hujsak, R., and Kelso, T. S. (2006). Revisiting Spacetrack
+      Report #3. AIAA 2006-6753. https://doi.org/10.2514/6.2006-6753
     """
 
     if not force_non_astropy and have_astropy():
@@ -789,12 +970,59 @@ def teme2ecef_state(
     yp: float = 0.0,
 ) -> tuple:
     """
-    Transform TEME position [meters] and velocity [meters/second] to ECEF.
+    TEME position and velocity to ECEF
 
     TEME is the inertial frame of SGP4 output, which is typically in kilometers and
-    kilometers/second. ECEF velocity is relative to the rotating Earth.
+    kilometers/second.
 
-    The other parameters are as for ``teme2ecef()``. Returns x, y, z, vx, vy, vz.
+    Velocity depends on position too, because ECEF rotates with the Earth. ECEF velocity is relative
+    to
+    the rotating Earth, so that of a point on the ground is zero.
+
+    Parameters
+    ----------
+    x : array-like float
+        x TEME coordinate [meters]
+    y : array-like float
+        y TEME coordinate [meters]
+    z : array-like float
+        z TEME coordinate [meters]
+    vx : array-like float
+        x TEME velocity [meters/second]
+    vy : array-like float
+        y TEME velocity [meters/second]
+    vz : array-like float
+        z TEME velocity [meters/second]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    vx : array-like float
+        x ECEF velocity [meters/second]
+    vy : array-like float
+        y ECEF velocity [meters/second]
+    vz : array-like float
+        z ECEF velocity [meters/second]
+
+    References
+    ----------
+    * Vallado, D. A., Crawford, P., Hujsak, R., and Kelso, T. S. (2006). Revisiting Spacetrack
+      Report #3. AIAA 2006-6753. https://doi.org/10.2514/6.2006-6753
     """
 
     if not force_non_astropy and have_astropy():
@@ -824,12 +1052,59 @@ def ecef2teme_state(
     yp: float = 0.0,
 ) -> tuple:
     """
-    Transform ECEF position [meters] and velocity [meters/second] to TEME.
+    ECEF position and velocity to TEME
 
     TEME is the inertial frame of SGP4 output, which is typically in kilometers and
-    kilometers/second. ECEF velocity is relative to the rotating Earth.
+    kilometers/second.
 
-    The other parameters are as for ``ecef2teme()``. Returns x, y, z, vx, vy, vz.
+    Velocity depends on position too, because ECEF rotates with the Earth. ECEF velocity is relative
+    to
+    the rotating Earth, so that of a point on the ground is zero.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    vx : array-like float
+        x ECEF velocity [meters/second]
+    vy : array-like float
+        y ECEF velocity [meters/second]
+    vz : array-like float
+        z ECEF velocity [meters/second]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    x : array-like float
+        x TEME coordinate [meters]
+    y : array-like float
+        y TEME coordinate [meters]
+    z : array-like float
+        z TEME coordinate [meters]
+    vx : array-like float
+        x TEME velocity [meters/second]
+    vy : array-like float
+        y TEME velocity [meters/second]
+    vz : array-like float
+        z TEME velocity [meters/second]
+
+    References
+    ----------
+    * Vallado, D. A., Crawford, P., Hujsak, R., and Kelso, T. S. (2006). Revisiting Spacetrack
+      Report #3. AIAA 2006-6753. https://doi.org/10.2514/6.2006-6753
     """
 
     if not force_non_astropy and have_astropy():

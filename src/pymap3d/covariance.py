@@ -38,6 +38,13 @@ def rotate_covariance(cov, matrix):
     -------
     cov : array of shape (..., 3, 3), or 3x3 tuple if NumPy isn't available
         covariance in the new axes, in the same units
+
+    With a rotation matrix M, this is M @ cov @ M^T.
+
+    References
+    ----------
+    * JCGM 102 (2011). Evaluation of measurement data: Supplement 2 to the Guide to the
+      expression of uncertainty in measurement. https://doi.org/10.59161/JCGM102-2011
     """
 
     try:
@@ -88,6 +95,11 @@ def aer2enu_covariance(
     cov : array of shape (..., 3, 3), or 3x3 tuple if NumPy isn't available
         covariance of east, north, up [meters^2]. The square roots of the diagonal are the
         standard deviations of east, north and up.
+
+    References
+    ----------
+    * JCGM 102 (2011). Evaluation of measurement data: Supplement 2 to the Guide to the
+      expression of uncertainty in measurement. https://doi.org/10.59161/JCGM102-2011
     """
 
     az, el, srange, sigma_az, sigma_el, sigma_range = sequence2array(
@@ -145,8 +157,16 @@ def dop(az, el, min_el=0.0, *, deg: bool = True) -> tuple:
     tdop : array-like float
         time. Multiply by the range error, and divide by the speed of light, for the clock error
 
-    Satellites with NaN azimuth or elevation aren't used. Values are NaN if there are fewer than four
+    Satellites with NaN azimuth or elevation aren't used. Values are NaN if there are fewer than
+    four
     satellites, or if their directions don't determine a position, as for all at the same elevation.
+
+    References
+    ----------
+    * Sanz Subirana, J., Juan Zornoza, J. M., and Hernandez-Pajares, M. (2011). Positioning
+      error. Navipedia, ESA. https://gssc.esa.int/navipedia/index.php/Positioning_Error
+    * Santerre, R., Geiger, A., and Banville, S. (2017). Geometry of GPS dilution of precision:
+      revisited. GPS Solutions 21, 1747-1763. https://doi.org/10.1007/s10291-017-0649-y
     """
 
     az, el = match_shapes(*sequence2array(az, el))

@@ -22,7 +22,8 @@ __all__ = [
 
 
 def eqavol(ell: Ellipsoid | None = None) -> float:
-    """computes the radius of the sphere with equal volume as the ellipsoid
+    """
+    computes the radius of the sphere with equal volume as the ellipsoid
 
     Parameters
     ----------
@@ -33,6 +34,10 @@ def eqavol(ell: Ellipsoid | None = None) -> float:
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Earth radius. Wikipedia. https://en.wikipedia.org/wiki/Earth_radius#Volumetric_radius
     """
 
     ell = resolve_ellipsoid(ell)
@@ -41,7 +46,8 @@ def eqavol(ell: Ellipsoid | None = None) -> float:
 
 
 def authalic(ell: Ellipsoid | None = None) -> float:
-    """computes the radius of the sphere with equal surface area as the ellipsoid
+    """
+    computes the radius of the sphere with equal surface area as the ellipsoid
 
     Parameters
     ----------
@@ -52,6 +58,11 @@ def authalic(ell: Ellipsoid | None = None) -> float:
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 3-12 and 3-13. https://doi.org/10.3133/pp1395
     """
 
     ell = resolve_ellipsoid(ell)
@@ -68,7 +79,8 @@ def authalic(ell: Ellipsoid | None = None) -> float:
 
 
 def rectifying(ell: Ellipsoid | None = None) -> float:
-    """computes the radius of the sphere with equal meridional distances as the ellipsoid
+    """
+    computes the radius of the sphere with equal meridional distances as the ellipsoid
 
     Parameters
     ----------
@@ -79,6 +91,14 @@ def rectifying(ell: Ellipsoid | None = None) -> float:
     -------
     radius: float
         radius of sphere
+
+    This is an approximation, which is good to well under a millimeter for Earth.
+
+    References
+    ----------
+    * Muir, T. (1902). Formula for the perimeter of an ellipse. Nature 66, 174-175.
+      https://doi.org/10.1038/066174c0
+    * Earth radius. Wikipedia. https://en.wikipedia.org/wiki/Earth_radius#Rectifying_radius
     """
 
     ell = resolve_ellipsoid(ell)
@@ -94,7 +114,8 @@ def euler(
     ell: Ellipsoid | None = None,
     deg: bool = True,
 ):
-    """computes the Euler radii of curvature at the midpoint of the
+    """
+    computes the Euler radii of curvature at the midpoint of the
      great circle arc defined by the endpoints (lat1,lon1) and (lat2,lon2)
 
     This is one radius to represent the arc. It uses the mean of the two latitudes,
@@ -116,6 +137,11 @@ def euler(
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Euler's theorem (differential geometry). Wikipedia.
+      https://en.wikipedia.org/wiki/Euler%27s_theorem_%28differential_geometry%29
     """
     lat1, lon1, lat2, lon2 = sequence2array(lat1, lon1, lat2, lon2)
 
@@ -144,7 +170,8 @@ def euler(
 
 
 def curve(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True, method: str = "mean"):
-    """computes the arithmetic average of the transverse and meridional
+    """
+    computes the arithmetic average of the transverse and meridional
     radii of curvature at a specified latitude point
 
     Parameters
@@ -162,6 +189,11 @@ def curve(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True, method
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Earth radius. Wikipedia.
+      https://en.wikipedia.org/wiki/Earth_radius#Combined_radii_of_curvature
     """
 
     if deg:
@@ -179,7 +211,8 @@ def curve(lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True, method
 
 
 def triaxial(ell: Ellipsoid | None = None, method: str = "mean") -> float:
-    """computes triaxial average of the semimajor and semiminor axes of the ellipsoid
+    """
+    computes triaxial average of the semimajor and semiminor axes of the ellipsoid
 
     Parameters
     ----------
@@ -192,6 +225,10 @@ def triaxial(ell: Ellipsoid | None = None, method: str = "mean") -> float:
     -------
     radius: float
         radius of sphere
+
+    References
+    ----------
+    * Earth radius. Wikipedia. https://en.wikipedia.org/wiki/Earth_radius#Arithmetic_mean_radius
     """
 
     ell = resolve_ellipsoid(ell)

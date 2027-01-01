@@ -72,7 +72,13 @@ def gcxgc(
     the opposite side of the Earth. Both directions of the geodesics are included, up to about half
     way around the Earth. ``geodesic_inverse()`` gives the azimuth of a geodesic between two points.
 
-    Values are NaN if both are the same geodesic. The first dimension of the results is the crossing.
+    Values are NaN if both are the same geodesic. The first dimension of the results is the
+    crossing.
+
+    References
+    ----------
+    * Karney, C. F. F. (2024). Geodesic intersections. Journal of Surveying Engineering 150(3).
+      https://doi.org/10.1061/JSUED2.SUENG-1483
     """
 
     lat1, lon1, azim1, lat2, lon2, azim2 = _inputs(deg, (lat1, lon1, azim1, lat2, lon2, azim2))
@@ -154,6 +160,14 @@ def gcxsc(
 
     Values are NaN if they don't meet within about half way around the Earth in either direction, or
     the radius is more than that. The first dimension of the results is the crossing.
+
+    The circle and geodesic are found on a sphere first, then improved on the ellipsoid by
+    iteration.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat1, lon1, azim1, lat2, lon2, rng2 = _inputs(deg, (lat1, lon1, azim1, lat2, lon2), (rng2,))
@@ -249,6 +263,15 @@ def scxsc(
 
     Values are NaN if the circles don't meet or have the same center, or a radius is over half way
     around the Earth. The first dimension of the results is the crossing.
+
+    The crossings are found on a sphere first, then improved on the ellipsoid by iteration.
+
+    References
+    ----------
+    * Karney, C. F. F. (2024). Geodesic intersections. Journal of Surveying Engineering 150(3).
+      https://doi.org/10.1061/JSUED2.SUENG-1483
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
     """
 
     lat1, lon1, lat2, lon2, rng1, rng2 = _inputs(deg, (lat1, lon1, lat2, lon2), (rng1, rng2))
