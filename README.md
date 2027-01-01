@@ -164,6 +164,19 @@ lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on t
 length = pm.path_length(lats, lons)[-1]
 ```
 
+### Crossings
+
+Where two routes cross, where a route enters and leaves a circle, and the two places that are at known
+distances from two others:
+
+```python
+lat, lon = pm.gcxgc(40, -75, 50, 45, -75, 120)  # two points, each with a heading
+lat, lon = pm.gcxsc(40, -75, 50, 43, -70, 200e3)  # a point with a heading, and 200 km around another
+lat, lon = pm.scxsc(40, -75, 300e3, 42, -70, 400e3)  # 300 km from one, and 400 km from the other
+```
+
+Each gives two latitudes and two longitudes, which are NaN if they don't meet.
+
 ### Uncertainty on a map
 
 The ellipse that contains a position with 95% probability, from its covariance in ENU:
@@ -198,6 +211,7 @@ aer2ecef  aer2enu  aer2geodetic  aer2ned
 body2ecef body2ecefv body2enu body2geodetic body2ned
          body2nwu body2sez
 ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
+ned2ecefv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
 ecef2eci  eci2ecef ecef2eci_state eci2ecef_state ecef2eci_accel eci2ecef_accel
@@ -230,6 +244,7 @@ ecef2lvlh_matrix lvlh2ecef_matrix
 ecef2vnb_matrix vnb2ecef_matrix
 areaquad
 track1 track2 scircle1 scircle2 ellipse1 departure meanm
+gcxgc gcxsc scxsc
 rcurve rsphere
 parallel meridian transverse directional geocentric_radius
 geod2geoc geoc2geod

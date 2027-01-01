@@ -9,7 +9,7 @@ from ._typing import FloatLike
 
 from .ecef import ecef2enu, ecef2enuv, ecef2geodetic, enu2ecef
 from .ellipsoid import Ellipsoid
-from .enu import aer2enu, enu2aer, geodetic2enu
+from .enu import aer2enu, enu2aer, enu2ecefv, geodetic2enu
 from .frames import _ecef2ned_rotation, _ned2ecef_rotation
 
 __all__ = [
@@ -20,6 +20,7 @@ __all__ = [
     "ecef2ned",
     "geodetic2ned",
     "ecef2nedv",
+    "ned2ecefv",
     "ecef2ned_matrix",
     "ned2ecef_matrix",
 ]
@@ -312,6 +313,39 @@ def ecef2nedv(
     e, n, u = ecef2enuv(x, y, z, lat0, lon0, deg=deg)
 
     return n, e, -u
+
+
+def ned2ecefv(
+    n: FloatLike, e: FloatLike, d: FloatLike, lat0: FloatLike, lon0: FloatLike, deg: bool = True
+) -> tuple:
+    """
+    Rotate a VECTOR, such as a velocity, from NED to ECEF
+
+    Parameters
+    ----------
+    n : array-like float
+        North NED component
+    e : array-like float
+        East NED component
+    d : array-like float
+        Down NED component
+    lat0 : array-like float
+        Observer geodetic latitude
+    lon0 : array-like float
+        Observer geodetic longitude
+    deg : bool, optional
+        degrees input  (False: radians in)
+
+    Results
+    -------
+    x : array-like float
+        ECEF x component
+    y : array-like float
+        ECEF y component
+    z : array-like float
+        ECEF z component
+    """
+    return enu2ecefv(e, n, -d, lat0, lon0, deg=deg)
 
 
 def ecef2ned_matrix(lat0, lon0, deg: bool = True):

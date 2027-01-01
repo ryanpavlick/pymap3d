@@ -23,6 +23,7 @@ def test_enuv_nedv():
     assert pm.enu2ecefv(ve, vn, vu, *lla0[:2]) == approx((vx, vy, vz))
 
     assert pm.ecef2nedv(vx, vy, vz, *lla0[:2]) == approx((vn, ve, -vu))
+    assert pm.ned2ecefv(vn, ve, -vu, *lla0[:2]) == approx((vx, vy, vz))
 
 
 def test_ned_geodetic():

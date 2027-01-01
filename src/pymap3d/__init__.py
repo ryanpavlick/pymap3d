@@ -99,6 +99,7 @@ from .ned import (
     aer2ned,
     ecef2ned,
     ecef2nedv,
+    ned2ecefv,
     ecef2ned_matrix,
     geodetic2ned,
     ned2ecef_matrix,
@@ -165,6 +166,7 @@ from .nvector import (
     nvector_intersection,
 )
 
+from .crossings import gcxgc, gcxsc, scxsc
 from .paths import path_length, path_nearest, path_points
 from .tracks import ellipse1, scircle1, scircle2, track1
 from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
@@ -176,6 +178,9 @@ __all__ = [
     "geodetic2aer",
     "areaquad",
     "track1",
+    "gcxgc",
+    "gcxsc",
+    "scxsc",
     "scircle1",
     "scircle2",
     "ellipse1",
@@ -242,6 +247,7 @@ __all__ = [
     "aer2ned",
     "ecef2ned",
     "ecef2nedv",
+    "ned2ecefv",
     "ecef2ned_matrix",
     "geodetic2ned",
     "ned2aer",
