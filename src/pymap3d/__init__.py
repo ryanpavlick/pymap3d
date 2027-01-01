@@ -99,6 +99,7 @@ from .ned import (
     ned2aer,
     ned2ecef,
     ned2geodetic,
+    ned2ecefv,
 )
 from .nwu import (
     aer2nwu,
@@ -157,7 +158,8 @@ from .nvector import (
     nvector_intersection,
 )
 
-from .rcurve import parallel, meridian, transverse, geocentric_radius
+from .rcurve import parallel, meridian, transverse, geocentric_radius, directional
+from .area import areaquad
 
 __all__ = [
     "aer2ecef",
@@ -277,6 +279,9 @@ __all__ = [
     "nvector_mean",
     "nvector_cross_track_distance",
     "nvector_intersection",
+    "areaquad",
+    "ned2ecefv",
+    "directional",
 ]
 
 

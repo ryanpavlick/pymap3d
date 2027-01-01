@@ -282,6 +282,19 @@ def test_radian_lists():
         np.testing.assert_array_equal(func(*args, deg=False), expected)
 
 
+def test_areaquad_all_around():
+    full = pm.areaquad(-90, 0, 90, 360)
+
+    for lon in range(-180, 181):
+        for lon1 in (lon + 0.18, lon * 1.01):
+            assert pm.areaquad(-90, lon1, 90, lon1 + 360) == approx(full)
+            west, east = (pm.mathfun.radians(v) for v in (lon1, lon1 + 360))
+            half = pm.mathfun.radians(90)
+            assert pm.areaquad(-half, west, half, east, deg=False) == approx(full)
+    assert pm.areaquad(0, 10, 10, 10) == 0
+    assert pm.areaquad(0, 170, 10, -170) == approx(pm.areaquad(0, 0, 10, 20))
+
+
 def test_geodesic_inverse_rounding():
     args = (-60.053064347668, 0, -60.05306434766799, 1e-9)
     assert pm.karney.geodesic_inverse(*args)[0] == approx(5.57e-5, rel=1e-2)

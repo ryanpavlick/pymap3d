@@ -116,6 +116,7 @@ def test_str2dt_xarray():
         (pm.ned2aer, 3),
         (pm.ned2geodetic, 6),
         (pm.ned2ecef, 6),
+        (pm.ned2ecefv, 5),
         (nwu.nwu2aer, 3),
         (nwu.nwu2geodetic, 6),
         (nwu.nwu2ecef, 6),
