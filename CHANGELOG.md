@@ -35,8 +35,6 @@ Check these before upgrading from 3.2.0.
 * Arrays of times in the ECI and TEME functions, with one time per point: `eci2ecef()`, `ecef2eci()`,
   `eci2ecef_state()`, `ecef2eci_state()`, `eci2geodetic()`, `geodetic2eci()`, `eci2aer()`, `aer2eci()`,
   and the TEME functions. Lists, NumPy, pandas and xarray times are accepted.
-* Sun position, azimuth and elevation, and whether a point such as a satellite is in sunlight:
-  `sun_position()`, `sun_azel()`, `is_sunlit()`.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.
