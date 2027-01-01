@@ -30,6 +30,7 @@ Companion packages exist for:
 __version__ = "3.2.0"
 
 from .aer import aer2ecef, aer2geodetic, ecef2aer, geodetic2aer
+from .area import areaquad
 from .body import (
     body2ecef,
     body2ecefv,
@@ -90,6 +91,8 @@ from .enu import (
     ecef2enu_matrix,
     enu2ecef_matrix,
 )
+from .los import horizon, line_of_sight, ray_intersection, tangent_point
+from .lvlh import ecef2lvlh_matrix, lvlh2ecef_matrix
 from .ned import (
     aer2ned,
     ecef2ned,
@@ -166,6 +169,13 @@ __all__ = [
     "aer2geodetic",
     "ecef2aer",
     "geodetic2aer",
+    "areaquad",
+    "ray_intersection",
+    "line_of_sight",
+    "horizon",
+    "tangent_point",
+    "ecef2lvlh_matrix",
+    "lvlh2ecef_matrix",
     "rotate_covariance",
     "aer2enu_covariance",
     "quaternion2ypr",

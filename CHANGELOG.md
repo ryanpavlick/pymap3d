@@ -45,6 +45,12 @@ Check these before upgrading from 3.2.0.
   `geodesic_area()` in `pymap3d.karney`. The first two accept arrays, and are more accurate and faster
   than `vdist()` for large arrays.
 * Arrays of observers and times in `azel2radec()` and `radec2azel()`, with one of each per direction.
+* Lines of sight from ECEF positions, for arrays too: where a ray meets the ellipsoid or a constant
+  altitude above it, `ray_intersection()`; whether the Earth is between two points, `line_of_sight()`;
+  the horizon of an observer, `horizon()`; and the lowest point of a line, `tangent_point()`.
+* Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
+  `lvlh2ecef_matrix()`.
+* Area of a cell of a latitude/longitude grid, like Matlab: `areaquad()`.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
 * `delta_ut1`, `xp` and `yp` Earth orientation parameters for the pure-Python ECI functions.
 * The ECI functions work without NumPy.

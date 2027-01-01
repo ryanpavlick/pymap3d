@@ -131,6 +131,24 @@ az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
 x, y, z, vx, vy, vz = pm.teme2ecef_state(*(r.T * 1000), *(v.T * 1000), times)
 ```
 
+### Lines of sight
+
+Where a satellite's camera looks when it is rolled 20 degrees from straight down, using the positions
+and velocities from above. Positive roll is right side down, so the camera looks left of the track:
+
+```python
+to_ecef = np.array(pm.lvlh2ecef_matrix(x, y, z, vx, vy, vz))  # orbit axes: forward, right, down
+boresight = np.array(pm.body2ned_matrix(yaw=0, pitch=0, roll=20)) @ [0, 0, 1]
+look = np.einsum("ij...,j->i...", to_ecef, boresight)
+
+*ground, distance = pm.ray_intersection(x, y, z, *look)
+lat, lon, _ = pm.ecef2geodetic(*ground)
+```
+
+`line_of_sight` tells whether the Earth is between two points, `horizon` gives the farthest visible
+point of the surface, and `tangent_point` the lowest point of a line. Terrain and refraction are
+neglected.
+
 ## PyMap3D functions
 
 Functions include the
@@ -169,7 +187,9 @@ quaternion2ypr ypr2quaternion
 rotate_covariance aer2enu_covariance
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
-lookAtSpheroid
+lookAtSpheroid ray_intersection line_of_sight horizon tangent_point
+ecef2lvlh_matrix lvlh2ecef_matrix
+areaquad
 track2 departure meanm
 rcurve rsphere
 geod2geoc geoc2geod

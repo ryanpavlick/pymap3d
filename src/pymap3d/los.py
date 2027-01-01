@@ -1,16 +1,28 @@
-"""Line of sight intersection of space observer to ellipsoid"""
+"""Lines of sight: where they meet the ellipsoid, the horizon, and what is hidden"""
 
 from __future__ import annotations
 
 from math import nan, pi
 
+from ._typing import FloatLike
 from .aer import aer2enu
 from .ecef import ecef2geodetic, enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
-from .mathfun import sqrt
-from .utils import sequence2array
+from .frames import _enu2ecef_rotation
+from .mathfun import cos, radians, sin, sqrt
+from .rcurve import meridian, transverse
+from .utils import match_shapes, sequence2array, unwrap_scalar
 
-__all__ = ["lookAtSpheroid"]
+try:
+    from numpy import where as _numpy_where
+except ImportError:
+    pass
+
+__all__ = ["lookAtSpheroid", "ray_intersection", "line_of_sight", "horizon", "tangent_point"]
+
+# A point this close to the surface is on it, to allow for rounding. Relative to the radius squared:
+# about 0.3 micrometers for Earth.
+_ON_SURFACE = 1e-13
 
 
 def lookAtSpheroid(
@@ -118,3 +130,345 @@ def lookAtSpheroid(
     lat, lon, _ = ecef2geodetic(x + d * u, y + d * v, z + d * w, ell=ell, deg=deg)
 
     return lat, lon, d
+
+
+def ray_intersection(
+    x: FloatLike,
+    y: FloatLike,
+    z: FloatLike,
+    u: FloatLike,
+    v: FloatLike,
+    w: FloatLike,
+    alt: FloatLike = 0.0,
+    ell: Ellipsoid | None = None,
+) -> tuple:
+    """
+    First point where a ray meets the ellipsoid, or a surface at constant altitude above it
+
+    Like ``lookAtSpheroid()``, but the position and direction are ECEF vectors.
+
+    Parameters
+    ----------
+    x : array-like float
+        start of ray, x ECEF coordinate [meters]
+    y : array-like float
+        start of ray, y ECEF coordinate [meters]
+    z : array-like float
+        start of ray, z ECEF coordinate [meters]
+    u : array-like float
+        direction of ray, x ECEF component, of any length
+    v : array-like float
+        direction of ray, y ECEF component
+    w : array-like float
+        direction of ray, z ECEF component
+    alt : array-like float, optional
+        geodetic altitude of the surface [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate of the intersection [meters]
+    y : array-like float
+        y ECEF coordinate of the intersection [meters]
+    z : array-like float
+        z ECEF coordinate of the intersection [meters]
+    srange : array-like float
+        distance from the start of the ray [meters]
+
+    Values are NaN if the ray does not meet the surface. From below the surface, this is where the
+    ray comes out.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    x, y, z, u, v, w, alt = _floats(x, y, z, u, v, w, alt)
+
+    length = _nonzero(sqrt(u**2 + v**2 + w**2))
+    u, v, w = u / length, v / length, w / length
+
+    a, b = ell.semimajor_axis + alt, ell.semiminor_axis + alt
+    srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b)
+
+    # An ellipsoid with longer axes isn't exactly at constant altitude, so adjust the axes to have the
+    # right altitude where the ray meets it, or is closest to it
+    for _ in range(0 if _all_zero(alt) else 6):
+        lat, lon, _ = ecef2geodetic(x + srange * u, y + srange * v, z + srange * w, ell)
+        px, py, pz = geodetic2ecef(lat, lon, alt, ell)
+        rho2, z2 = px**2 + py**2, pz**2
+        change = (rho2 / a**2 + z2 / b**2 - 1) / (2 * (rho2 / a**3 + z2 / b**3))
+        a, b = a + change, b + change
+        srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b)
+
+    srange = _where(found, srange, nan)
+
+    return unwrap_scalar(x + srange * u, y + srange * v, z + srange * w, srange)
+
+
+def _meet_ellipsoid(x, y, z, u, v, w, a, b) -> tuple:
+    """
+    Distance along a ray to the ellipsoid with semi-axes a, b, and whether they meet.
+    If they don't, this is the distance to about the closest point of the ray.
+    """
+
+    # the ellipsoid is a unit sphere if distances are divided by its axes
+    x, y, z, u, v, w = x / a, y / a, z / b, u / a, v / a, w / b
+    along = -(x * u + y * v + z * w)
+    dd = u**2 + v**2 + w**2
+    outside = x**2 + y**2 + z**2 - 1
+    outside = _where(abs(outside) < _ON_SURFACE, 0.0, outside)
+
+    discriminant = along**2 - dd * outside
+    found = (discriminant >= 0) & ((outside < 0) | (along > 0))
+    root = sqrt(_where(discriminant > 0, discriminant, 0.0))
+
+    # written so that nearly equal numbers aren't subtracted
+    enter = outside / _where(along + root > 0, along + root, 1.0)
+    leave = _where(along > 0, (along + root) / dd, -outside / _nonzero(root - along))
+    closest = _where(along > 0, along / dd, 0.0)
+
+    return _where(found, _where(outside < 0, leave, enter), closest), found
+
+
+def line_of_sight(
+    x1: FloatLike,
+    y1: FloatLike,
+    z1: FloatLike,
+    x2: FloatLike,
+    y2: FloatLike,
+    z2: FloatLike,
+    ell: Ellipsoid | None = None,
+):
+    """
+    Whether two points can see each other, or the ellipsoid is in the way
+
+    Terrain and atmospheric refraction are neglected.
+
+    Parameters
+    ----------
+    x1 : array-like float
+        first point, x ECEF coordinate [meters]
+    y1 : array-like float
+        first point, y ECEF coordinate [meters]
+    z1 : array-like float
+        first point, z ECEF coordinate [meters]
+    x2 : array-like float
+        second point, x ECEF coordinate [meters]
+    y2 : array-like float
+        second point, y ECEF coordinate [meters]
+    z2 : array-like float
+        second point, z ECEF coordinate [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+
+    Results
+    -------
+    visible : bool, or array of bool
+        True if the line between the points is clear. False if a position is missing (NaN).
+
+    The ground is below the ellipsoid in many places, by up to about 100 meters at sea level. So if a
+    point is below the ellipsoid, the surface is lowered to that point.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    x1, y1, z1, x2, y2, z2 = _floats(x1, y1, z1, x2, y2, z2)
+
+    # the ellipsoid is a unit sphere if distances are divided by its axes
+    a, b = ell.semimajor_axis, ell.semiminor_axis
+    x1, y1, z1, x2, y2, z2 = x1 / a, y1 / a, z1 / b, x2 / a, y2 / a, z2 / b
+    u, v, w = x2 - x1, y2 - y1, z2 - z1
+
+    first = x1**2 + y1**2 + z1**2
+    second = x2**2 + y2**2 + z2**2
+    dd = u**2 + v**2 + w**2
+    along = -(x1 * u + y1 * v + z1 * w)
+    between = (along > 0) & (along < dd)
+
+    lowest_end = _where(first < second, first, second)
+    lowest = _where(between, first - along**2 / _where(dd > 0, dd, 1.0), lowest_end)
+    surface = _where(lowest_end < 1, lowest_end, 1.0)
+
+    visible = lowest >= surface - _ON_SURFACE
+
+    return visible if getattr(visible, "shape", ()) else bool(visible)
+
+
+def horizon(
+    lat0: FloatLike,
+    lon0: FloatLike,
+    h0: FloatLike,
+    az: FloatLike,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    Farthest point of the ellipsoid that an observer can see in a direction
+
+    Terrain and atmospheric refraction are neglected. Use ``geodetic2aer()`` for the elevation of the
+    horizon, which is below zero.
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        observer geodetic latitude
+    lon0 : array-like float
+        observer geodetic longitude
+    h0 : array-like float
+        observer altitude [meters]
+    az : array-like float
+        azimuth clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude of the horizon
+    lon : array-like float
+        geodetic longitude of the horizon
+    srange : array-like float
+        slant range from the observer to the horizon [meters]
+
+    Values are NaN if the observer is below the ellipsoid.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    lat0, lon0, h0, az = _floats(lat0, lon0, h0, az)
+    if deg:
+        lat0, lon0, az = radians(lat0), radians(lon0), radians(az)
+
+    x, y, z = geodetic2ecef(lat0, lon0, h0, ell=ell, deg=False)
+    rows = _enu2ecef_rotation(lat0, lon0, deg=False)
+    level = [row[0] * sin(az) + row[1] * cos(az) for row in rows]
+    up = [row[2] for row in rows]
+
+    # the ellipsoid is a unit sphere if distances are divided by its axes
+    axes = (ell.semimajor_axis, ell.semimajor_axis, ell.semiminor_axis)
+    p = [value / axis for value, axis in zip((x, y, z), axes)]
+    f = [value / axis for value, axis in zip(level, axes)]
+    g = [value / axis for value, axis in zip(up, axes)]
+
+    # |p|^2 - 1, written so that nearly equal numbers aren't subtracted
+    gg, fg, ff = _dot(g, g), _dot(f, g), _dot(f, f)
+    outside = h0 * (2 * _dot(p, g) - h0 * gg)
+    outside = _where(outside >= 0, outside, nan)
+
+    # The line in direction level + slope * up touches the sphere where
+    #   (p . d)^2 = outside * (d . d)
+    # which is quadratic in slope. The lower solution is ahead of the observer, the other is behind.
+    pf, pg = _dot(p, f), _dot(p, g)
+    c2 = pg**2 - outside * gg
+    c1 = pf * pg - outside * fg
+    c0 = pf**2 - outside * ff
+    root = c1**2 - c2 * c0
+    slope = -(c1 + sqrt(_where(root > 0, root, 0.0))) / c2
+
+    u, v, w = (a + slope * b for a, b in zip(level, up))
+    d = [a + slope * b for a, b in zip(f, g)]
+    distance = -_dot(p, d) / _dot(d, d)
+    distance = _where(outside > 0, distance, 0.0 * outside)
+
+    lat, lon, _ = ecef2geodetic(
+        x + distance * u, y + distance * v, z + distance * w, ell=ell, deg=deg
+    )
+
+    return unwrap_scalar(lat, lon, distance * sqrt(1 + slope**2))
+
+
+def tangent_point(
+    x: FloatLike,
+    y: FloatLike,
+    z: FloatLike,
+    u: FloatLike,
+    v: FloatLike,
+    w: FloatLike,
+    ell: Ellipsoid | None = None,
+) -> tuple:
+    """
+    Point where a line has its lowest geodetic altitude
+
+    This is where a limb sounder looks, and where a radio signal between two satellites passes
+    closest to the surface. Use ``ecef2geodetic()`` for its altitude, which is negative if the line
+    goes through the ellipsoid. Atmospheric refraction is neglected.
+
+    Parameters
+    ----------
+    x : array-like float
+        point on the line, x ECEF coordinate [meters]
+    y : array-like float
+        point on the line, y ECEF coordinate [meters]
+    z : array-like float
+        point on the line, z ECEF coordinate [meters]
+    u : array-like float
+        direction of the line, x ECEF component, of any length
+    v : array-like float
+        direction of the line, y ECEF component
+    w : array-like float
+        direction of the line, z ECEF component
+    ell : Ellipsoid, optional
+        reference ellipsoid
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate of the tangent point [meters]
+    y : array-like float
+        y ECEF coordinate of the tangent point [meters]
+    z : array-like float
+        z ECEF coordinate of the tangent point [meters]
+    distance : array-like float
+        distance from the given point [meters]. Negative if the tangent point is behind it.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    x, y, z, u, v, w = _floats(x, y, z, u, v, w)
+
+    length = _nonzero(sqrt(u**2 + v**2 + w**2))
+    u, v, w = u / length, v / length, w / length
+
+    # start closest to the center, then move until the line is level, by Newton's method
+    distance = -(x * u + y * v + z * w)
+    for _ in range(5):
+        px, py, pz = x + distance * u, y + distance * v, z + distance * w
+        lat, lon, alt = ecef2geodetic(px, py, pz, ell=ell, deg=False)
+        east = v * cos(lon) - u * sin(lon)
+        outward = u * cos(lon) + v * sin(lon)
+        north = w * cos(lat) - outward * sin(lat)
+        climb = w * sin(lat) + outward * cos(lat)
+        curvature = north**2 / (meridian(lat, ell, deg=False) + alt) + east**2 / (
+            transverse(lat, ell, deg=False) + alt
+        )
+        distance = distance - climb / _nonzero(curvature)
+
+    return unwrap_scalar(x + distance * u, y + distance * v, z + distance * w, distance)
+
+
+def _floats(*values) -> tuple:
+    """Lists to arrays, all of the same shape, and integers to floats"""
+
+    return tuple(1.0 * v for v in match_shapes(*sequence2array(*values)))
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _where(condition, yes, no):
+    """numpy.where, or the same for scalars"""
+
+    if getattr(condition, "shape", ()):
+        return _numpy_where(condition, yes, no)
+
+    return yes if condition else no
+
+
+def _nonzero(value):
+    """NaN instead of zero, for division"""
+
+    return _where(value == 0, nan, value)
+
+
+def _all_zero(value) -> bool:
+    return bool((value == 0).all()) if hasattr(value, "shape") else value == 0
