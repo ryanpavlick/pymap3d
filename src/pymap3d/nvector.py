@@ -14,7 +14,7 @@ from ._typing import FloatLike
 from .mathfun import acos, asin, atan2, cos, degrees, radians, sin, sqrt
 from .ecef import geodetic2ecef, ecef2geodetic
 from .ellipsoid import Ellipsoid
-from .utils import sequence2array
+from .utils import lists2array
 
 
 def geodetic2nvector(lat: FloatLike, lon: FloatLike, deg: bool = True) -> tuple:
@@ -238,7 +238,7 @@ def nvector_distance(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, radius: float | None = 
     * Gade, K. Position calculations with n-vector, example 5. https://www.navlab.net/nvector/
     """
 
-    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3 = sequence2array(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3)
+    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3 = lists2array(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3)
     if radius is None:
         radius = _default_radius()
 
@@ -355,7 +355,7 @@ def nvector_cross_track_distance(
       https://www.navlab.net/nvector/
     """
 
-    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, np_1, np_2, np_3 = sequence2array(
+    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, np_1, np_2, np_3 = lists2array(
         n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, np_1, np_2, np_3
     )
     if radius is None:

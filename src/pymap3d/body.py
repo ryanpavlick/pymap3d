@@ -13,6 +13,7 @@ from .frames import (
     _body2ned_rotation,
     _body2nwu_rotation,
     _body2sez_rotation,
+    _check_rotation,
     _ecef2body_rotation,
     _enu2body_rotation,
     _matvec3,
@@ -191,20 +192,9 @@ def matrix2ypr(matrix, *, direction: str = "ned2body", deg: bool = True) -> tupl
 
     if direction not in ("ned2body", "body2ned"):
         raise ValueError("direction must be 'ned2body' or 'body2ned'")
-    if len(matrix) != 3 or any(len(row) != 3 for row in matrix):
-        raise ValueError("rotation matrix must be 3x3")
+    _check_rotation(matrix)
 
     m = matrix if direction == "ned2body" else _transpose3(matrix)
-
-    # Each row is the cross product of the other two, which is only so for a rotation
-    index = range(3)
-    for i in index:
-        a, b = m[(i + 1) % 3], m[(i + 2) % 3]
-        for j in index:
-            k, n = (j + 1) % 3, (j + 2) % 3
-            wrong = abs(a[k] * b[n] - a[n] * b[k] - m[i][j]) > 1e-6
-            if wrong.any() if hasattr(wrong, "any") else wrong:
-                raise ValueError("matrix isn't a rotation")
 
     level = hypot(m[0][0], m[0][1])
     pitch = atan2(-m[0][2], level)
@@ -222,6 +212,10 @@ def matrix2ypr(matrix, *, direction: str = "ned2body", deg: bool = True) -> tupl
     yaw, roll = (yaw + pi) % tau - pi, (roll + pi) % tau - pi
     if deg:
         yaw, pitch, roll = degrees(yaw), degrees(pitch), degrees(roll)
+
+    # rounding can give exactly +180 degrees
+    half = 180 if deg else pi
+    yaw, roll = yaw - 2 * half * (yaw >= half), roll - 2 * half * (roll >= half)
 
     return unwrap_scalar(yaw, pitch, roll)
 

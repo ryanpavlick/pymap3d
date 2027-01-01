@@ -15,7 +15,7 @@ from .ecef import ecef2geodetic, enu2ecef, geodetic2ecef, uvw2enu
 from .ellipsoid import Ellipsoid
 from .frames import _ecef2enu_rotation, _enu2ecef_rotation
 from .mathfun import atan2, cos, degrees, hypot, radians, sin
-from .utils import sequence2array
+from .utils import lists2array
 
 __all__ = [
     "enu2aer",
@@ -55,13 +55,14 @@ def enu2aer(e: FloatLike, n: FloatLike, u: FloatLike, deg: bool = True) -> tuple
         slant range [meters]
     """
 
-    e, n, u = sequence2array(e, n, u)
+    e, n, u = lists2array(e, n, u)
 
     # 1 millimeter precision for singularity stability
 
     def _zero_trim(value):
-        if np is not None and isinstance(value, np.ndarray):
-            return np.where(abs(value) < 1e-3, 0, value)
+        if getattr(value, "shape", ()):
+            # keeps masked, pandas and xarray values as they are. Adding zero avoids -0.0.
+            return value * (abs(value) >= 1e-3) + 0.0
         value = float(value)
         return 0.0 if abs(value) < 1e-3 else value
 

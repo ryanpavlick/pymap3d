@@ -8,7 +8,7 @@ from math import pi
 
 from . import rcurve
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
-from .utils import sequence2array
+from .utils import lists2array
 from .mathfun import (
     asinh,
     atan,
@@ -88,7 +88,7 @@ def geoc2geod(
       coordinates. Celestial Mechanics 12, 225-230. https://doi.org/10.1007/BF01230214
     """
 
-    geocentric_lat, geocentric_distance = sequence2array(geocentric_lat, geocentric_distance)
+    geocentric_lat, geocentric_distance = lists2array(geocentric_lat, geocentric_distance)
 
     ell = resolve_ellipsoid(ell)
 
@@ -137,7 +137,7 @@ def geodetic2geocentric(geodetic_lat: FloatLike, alt_m: FloatLike, ell: Ellipsoi
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -181,7 +181,7 @@ def geocentric2geodetic(geocentric_lat: FloatLike, alt_m, ell: Ellipsoid | None 
 
     ell = resolve_ellipsoid(ell)
 
-    (geocentric_lat,) = sequence2array(geocentric_lat)
+    (geocentric_lat,) = lists2array(geocentric_lat)
     if deg:
         geocentric_lat = radians(geocentric_lat)
 
@@ -230,7 +230,7 @@ def geodetic2isometric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -287,7 +287,7 @@ def isometric2geodetic(isometric_lat: FloatLike, ell: Ellipsoid | None = None, d
       Professional Paper 1395, eqs. 3-5 and 3-9. https://doi.org/10.3133/pp1395
     """
 
-    (isometric_lat,) = sequence2array(isometric_lat)
+    (isometric_lat,) = lists2array(isometric_lat)
     if deg:
         isometric_lat = radians(isometric_lat)
 
@@ -327,7 +327,7 @@ def conformal2geodetic(conformal_lat: FloatLike, ell: Ellipsoid | None = None, d
 
     ell = resolve_ellipsoid(ell)
 
-    (conformal_lat,) = sequence2array(conformal_lat)
+    (conformal_lat,) = lists2array(conformal_lat)
     if deg:
         conformal_lat = radians(conformal_lat)
 
@@ -375,7 +375,7 @@ def geodetic2conformal(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -424,7 +424,7 @@ def geodetic2rectifying(
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -463,7 +463,7 @@ def rectifying2geodetic(rectifying_lat: FloatLike, ell: Ellipsoid | None = None,
 
     ell = resolve_ellipsoid(ell)
 
-    (rectifying_lat,) = sequence2array(rectifying_lat)
+    (rectifying_lat,) = lists2array(rectifying_lat)
     if deg:
         rectifying_lat = radians(rectifying_lat)
 
@@ -554,7 +554,7 @@ def geodetic2authalic(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -594,7 +594,7 @@ def authalic2geodetic(authalic_lat: FloatLike, ell: Ellipsoid | None = None, deg
 
     ell = resolve_ellipsoid(ell)
 
-    (authalic_lat,) = sequence2array(authalic_lat)
+    (authalic_lat,) = lists2array(authalic_lat)
     if deg:
         authalic_lat = radians(authalic_lat)
 
@@ -632,7 +632,7 @@ def geodetic2parametric(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, d
 
     ell = resolve_ellipsoid(ell)
 
-    (geodetic_lat,) = sequence2array(geodetic_lat)
+    (geodetic_lat,) = lists2array(geodetic_lat)
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
@@ -669,7 +669,7 @@ def parametric2geodetic(parametric_lat: FloatLike, ell: Ellipsoid | None = None,
 
     ell = resolve_ellipsoid(ell)
 
-    (parametric_lat,) = sequence2array(parametric_lat)
+    (parametric_lat,) = lists2array(parametric_lat)
     if deg:
         parametric_lat = radians(parametric_lat)
 

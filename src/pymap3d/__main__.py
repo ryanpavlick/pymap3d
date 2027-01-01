@@ -14,6 +14,7 @@ import argparse
 from datetime import datetime
 import inspect
 import json
+import re
 from typing import Any
 
 import pymap3d as pm
@@ -105,7 +106,7 @@ def _add_parameter_arg(parser: argparse.ArgumentParser, param: inspect.Parameter
         parser.add_argument(
             f"--{name.replace('_', '-')}",
             dest=dest,
-            default=str(default),
+            default=None if default is None else str(default),
             help=f"{name} (default: {default})",
         )
     else:
@@ -136,6 +137,8 @@ def _register_commands(subparsers: argparse._SubParsersAction) -> dict[str, Any]
 
         cmd_parser = subparsers.add_parser(name, help=(obj.__doc__ or "").strip().splitlines()[0])
         cmd_parser.set_defaults(_func_name=name)
+        # Python before 3.14 takes -1e6 for an option, and every version does for -1,2
+        cmd_parser._negative_number_matcher = re.compile(r"-\.?\d")  # type: ignore[assignment]
 
         for param in sig.parameters.values():
             _add_parameter_arg(cmd_parser, param)
@@ -169,6 +172,12 @@ def _call_selected_function(
 
 
 def _format_scalar(value: Any, precision: int | None) -> str:
+    if hasattr(value, "tolist"):
+        value = value.tolist()
+
+    if isinstance(value, (tuple, list)):
+        return "[" + ", ".join(_format_scalar(v, precision) for v in value) + "]"
+
     if precision is not None and isinstance(value, float):
         return f"{value:.{precision}f}"
 
@@ -177,6 +186,8 @@ def _format_scalar(value: Any, precision: int | None) -> str:
 
 def _to_jsonable(value: Any) -> Any:
     """Convert results into JSON-serializable structures."""
+    if hasattr(value, "tolist"):
+        value = value.tolist()
     if isinstance(value, (tuple, list)):
         return [_to_jsonable(v) for v in value]
     if isinstance(value, datetime):

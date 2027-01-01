@@ -124,7 +124,9 @@ def apparent_elevation(
 
     # a straight line to an object below the observer has to reach its altitude
     straight = _touching(h0, _where(below, h, h0), (0.0, air[1]), radius)
-    visible = _where(below, el <= straight, (error <= 1e-9) & ((h > h0) | (el <= 0)))
+    # rounding of the radius makes a larger angle for a closer object
+    tolerance = 1e-9 + 1e-15 * radius / _where(h > h0, h - h0, 1.0)
+    visible = _where(below, el <= straight, (error <= tolerance) & ((h > h0) | (el <= 0)))
 
     # secant method, or bisection if that leaves the limits
     x, slope = low, 1.0

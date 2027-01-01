@@ -9,7 +9,7 @@ from __future__ import annotations
 from ._typing import FloatLike
 
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
-from .utils import sequence2array
+from .utils import lists2array
 from .mathfun import atan2, cos, cube_root, degrees, hypot, power, radians, sin, sqrt
 
 __all__ = [
@@ -139,7 +139,7 @@ def spherical2geodetic(
     sinlat = sin(lat)
     coslat = cos(lat)
 
-    (radius,) = sequence2array(radius)
+    (radius,) = lists2array(radius)
     radius = 1.0 * radius  # int32 would overflow when squared
     Z = radius * sinlat
     p_0 = power(radius, 2) * coslat**2 / ell.semimajor_axis**2

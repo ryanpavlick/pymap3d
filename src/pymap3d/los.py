@@ -8,7 +8,7 @@ from ._typing import FloatLike
 from .aer import aer2enu
 from .ecef import ecef2geodetic, enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
-from .frames import _enu2ecef_rotation
+from .frames import _cross, _enu2ecef_rotation
 from .mathfun import atan2, cos, radians, sin, sqrt
 from .rcurve import meridian, transverse
 from .utils import match_shapes, sequence2array, unwrap_scalar
@@ -176,27 +176,37 @@ def ray_intersection(
     u, v, w = u / length, v / length, w / length
 
     a, b = ell.semimajor_axis + alt, ell.semiminor_axis + alt
-    srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b)
+    side = None
+    if not _all_zero(alt):
+        # whether the ray starts above the surface, on it or below it. This can't be found from a
+        # and b, since that ellipsoid is only close to the surface.
+        above = ecef2geodetic(x, y, z, ell)[2] - alt
+        side = 1.0 * (above > _ON_SURFACE * a) - 1.0 * (above < -_ON_SURFACE * a)
+    srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b, side)
 
     # An ellipsoid with longer axes isn't exactly at constant altitude, so adjust the axes to have the
     # right altitude where the ray meets it, or is closest to it
-    for _ in range(0 if _all_zero(alt) else 6):
+    for _ in range(0 if _all_zero(alt) else 50):
         lat, lon, _ = ecef2geodetic(x + srange * u, y + srange * v, z + srange * w, ell)
         px, py, pz = geodetic2ecef(lat, lon, alt, ell)
         rho2, z2 = px**2 + py**2, pz**2
         change = (rho2 / a**2 + z2 / b**2 - 1) / (2 * (rho2 / a**3 + z2 / b**3))
         a, b = a + change, b + change
-        srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b)
+        srange, found = _meet_ellipsoid(x, y, z, u, v, w, a, b, side)
+        # few steps are needed, except for a ray that leaves far from where it started
+        if not _any(abs(change) > 1e-15 * a):
+            break
 
     srange = _where(found, srange, nan)
 
     return unwrap_scalar(x + srange * u, y + srange * v, z + srange * w, srange)
 
 
-def _meet_ellipsoid(x, y, z, u, v, w, a, b) -> tuple:
+def _meet_ellipsoid(x, y, z, u, v, w, a, b, side=None) -> tuple:
     """
     Distance along a ray to the ellipsoid with semi-axes a, b, and whether they meet.
     If they don't, this is the distance to about the closest point of the ray.
+    If it's known whether the ray starts outside, on or inside, side is 1, 0 or -1.
     """
 
     # the ellipsoid is a unit sphere if distances are divided by its axes
@@ -205,9 +215,13 @@ def _meet_ellipsoid(x, y, z, u, v, w, a, b) -> tuple:
     dd = u**2 + v**2 + w**2
     outside = x**2 + y**2 + z**2 - 1
     outside = _where(abs(outside) < _ON_SURFACE, 0.0, outside)
+    inside = outside < 0
+    if side is not None:
+        outside = _where(side == 0, 0.0, outside)
+        inside = side < 0
 
     discriminant = along**2 - dd * outside
-    found = (discriminant >= 0) & ((outside < 0) | (along > 0))
+    found = (discriminant >= 0) & (inside | (along > 0))
     root = sqrt(_where(discriminant > 0, discriminant, 0.0))
 
     # written so that nearly equal numbers aren't subtracted
@@ -215,7 +229,7 @@ def _meet_ellipsoid(x, y, z, u, v, w, a, b) -> tuple:
     leave = _where(along > 0, (along + root) / dd, -outside / _nonzero(root - along))
     closest = _where(along > 0, along / dd, 0.0)
 
-    return _where(found, _where(outside < 0, leave, enter), closest), found
+    return _where(found, _where(inside, leave, enter), closest), found
 
 
 def line_of_sight(
@@ -276,7 +290,8 @@ def line_of_sight(
     lowest = _where(between, first - along**2 / _where(dd > 0, dd, 1.0), lowest_end)
     surface = _where(lowest_end < 1, lowest_end, 1.0)
 
-    visible = lowest >= surface - _ON_SURFACE
+    # a missing first point isn't less than the second
+    visible = (lowest >= surface - _ON_SURFACE) & (first == first)
 
     return visible if getattr(visible, "shape", ()) else bool(visible)
 
@@ -457,19 +472,37 @@ def tangent_point(
     length = _nonzero(sqrt(u**2 + v**2 + w**2))
     u, v, w = u / length, v / length, w / length
 
-    # start closest to the center, then move until the line is level, by Newton's method
+    # Start closest to the center, and move until the line is level. Altitude is the distance from a
+    # convex surface, so the line has one lowest point, with the line going down before and up after it.
     distance = -(x * u + y * v + z * w)
-    for _ in range(5):
+    a = ell.semimajor_axis
+    closest = sqrt(
+        (x + distance * u) ** 2 + (y + distance * v) ** 2 + (z + distance * w) ** 2
+    )
+    # The lowest point isn't further away than this, since the radius changes by less than bulge
+    bulge = a - ell.semiminor_axis
+    reach = 2 * sqrt(2 * closest * bulge + bulge**2) + 1e-6 * a
+    low, high = distance - reach, distance + reach
+
+    for _ in range(60):
         px, py, pz = x + distance * u, y + distance * v, z + distance * w
         lat, lon, alt = ecef2geodetic(px, py, pz, ell=ell, deg=False)
         east = v * cos(lon) - u * sin(lon)
         outward = u * cos(lon) + v * sin(lon)
         north = w * cos(lat) - outward * sin(lat)
         climb = w * sin(lat) + outward * cos(lat)
-        curvature = north**2 / (meridian(lat, ell, deg=False) + alt) + east**2 / (
-            transverse(lat, ell, deg=False) + alt
-        )
-        distance = distance - climb / _nonzero(curvature)
+        low, high = _where(climb <= 0, distance, low), _where(climb >= 0, distance, high)
+
+        # Newton's method, or bisection deep in the planet, where curvature has no meaning
+        curvature = north**2 / _nonzero(meridian(lat, ell, deg=False) + alt)
+        curvature = curvature + east**2 / _nonzero(transverse(lat, ell, deg=False) + alt)
+        new = distance - climb / _where(curvature > 0, curvature, 1.0)
+        good = (curvature > 0) & (new >= low) & (new <= high)
+        new = _where(good, new, (low + high) / 2)
+        moved = _any(abs(new - distance) > 1e-9 * a)
+        distance = new
+        if not moved:
+            break
 
     return unwrap_scalar(x + distance * u, y + distance * v, z + distance * w, distance)
 
@@ -638,14 +671,6 @@ def _axes(lat, lon) -> tuple:
     return tuple(tuple(row[i] for row in rows) for i in range(3))
 
 
-def _cross(a, b) -> tuple:
-    return (
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    )
-
-
 def _floats(*values) -> tuple:
     """Lists to arrays, all of the same shape, and integers to floats"""
 
@@ -669,6 +694,10 @@ def _nonzero(value):
     """NaN instead of zero, for division"""
 
     return _where(value == 0, nan, value)
+
+
+def _any(condition) -> bool:
+    return bool(condition.any() if hasattr(condition, "any") else condition)
 
 
 def _all_zero(value) -> bool:

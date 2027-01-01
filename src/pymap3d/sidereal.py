@@ -8,7 +8,7 @@ from math import tau
 from ._astropy import have_astropy
 from ._typing import FloatLike, DatetimeLike
 from .timeconv import single_time, str2dt, times2array
-from .utils import sequence2array
+from .utils import lists2array
 from .earth_orientation import (
     greenwich_apparent_sidereal_time,
     greenwich_mean_sidereal_time,
@@ -53,7 +53,7 @@ def datetime2sidereal(
       Press.
     """
 
-    (lon_radians,) = sequence2array(lon_radians)
+    (lon_radians,) = lists2array(lon_radians)
 
     if isinstance(time, (tuple, list)):
         return [

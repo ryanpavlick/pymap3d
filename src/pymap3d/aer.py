@@ -172,6 +172,7 @@ def eci2aer(
     lon0: FloatLike,
     h0: FloatLike,
     t: TimesLike,
+    ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
     delta_ut1: float = 0.0,
@@ -199,6 +200,8 @@ def eci2aer(
          observer altitude above geodetic ellipsoid (meters)
     t : datetime.datetime, or a list or array of these
         UTC time. Use one time for all points, or one time per point.
+    ell : Ellipsoid, optional
+        reference ellipsoid
     deg : bool, optional
         true: degrees, false: radians
     delta_ut1 : float, optional
@@ -220,7 +223,7 @@ def eci2aer(
 
     xe, ye, ze = eci2ecef(x, y, z, t, delta_ut1=delta_ut1, xp=xp, yp=yp)
 
-    return ecef2aer(xe, ye, ze, lat0, lon0, h0, deg=deg)
+    return ecef2aer(xe, ye, ze, lat0, lon0, h0, ell, deg=deg)
 
 
 def aer2eci(

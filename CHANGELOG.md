@@ -85,6 +85,7 @@ Check these before upgrading from 3.2.0.
 * `geodetic2conformal()`: an array with a latitude of 90 degrees gave a single 90 instead of an array.
 * `lookAtSpheroid()`: an observer at zero altitude gave NaN for about half of the directions toward the
   ground, from rounding.
+* `eci2aer()`: accepts the ellipsoid, `ell`, like `aer2eci()`.
 * `departure()`: takes the shorter way around across the 180 degree meridian.
 * `geoc2geod()`: a term had the wrong sign, which gave errors up to 36 meters near the surface of Earth.
 * `conformal2geodetic()`, `isometric2geodetic()`, `geodetic2rectifying()` and `rectifying2geodetic()`:

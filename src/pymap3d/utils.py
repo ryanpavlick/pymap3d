@@ -38,6 +38,15 @@ def sequence2array(*values) -> tuple:
         return values
 
 
+def lists2array(*values) -> tuple:
+    """Convert lists and tuples to NumPy arrays. Others, such as pandas, are unchanged."""
+
+    try:
+        return tuple(asarray(v) if isinstance(v, (list, tuple)) else v for v in values)
+    except NameError:
+        return values
+
+
 def match_shapes(*values) -> tuple:
     """Expand scalars to the shape of the arrays they are used with"""
 

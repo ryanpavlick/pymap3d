@@ -29,7 +29,7 @@ from .mathfun import sin, cos, radians
 from .ecef import ecef2enu, enu2ecef
 from .enu import geodetic2enu, enu2geodetic, aer2enu, enu2aer
 from .ellipsoid import Ellipsoid
-from .utils import sequence2array
+from .utils import lists2array
 
 __all__ = [
     "enu2dca",
@@ -74,7 +74,7 @@ def enu2dca(e: FloatLike, n: FloatLike, u: FloatLike, heading: FloatLike, deg: b
         above the observer [meters]
     """
 
-    e, n, u, heading = sequence2array(e, n, u, heading)
+    e, n, u, heading = lists2array(e, n, u, heading)
 
     if deg:
         heading = radians(heading)
@@ -114,7 +114,7 @@ def dca2enu(dr: FloatLike, cr: FloatLike, above: FloatLike, heading: FloatLike, 
         up [meters]
     """
 
-    dr, cr, above, heading = sequence2array(dr, cr, above, heading)
+    dr, cr, above, heading = lists2array(dr, cr, above, heading)
 
     if deg:
         heading = radians(heading)
@@ -186,7 +186,7 @@ def ned2dca(n: FloatLike, e: FloatLike, d: FloatLike, heading: FloatLike, deg: b
         above the observer [meters]
     """
 
-    n, e, d, heading = sequence2array(n, e, d, heading)
+    n, e, d, heading = lists2array(n, e, d, heading)
     dr, cr, above = enu2dca(e, n, -d, heading, deg=deg)
     return dr, cr, above
 
