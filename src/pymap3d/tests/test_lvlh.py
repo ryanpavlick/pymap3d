@@ -88,3 +88,44 @@ def test_arrays():
         assert np.linalg.det(np.moveaxis(out, (0, 1), (-2, -1))) == approx(np.ones((2, 4)))
         one = pm.ecef2lvlh_matrix(*state[:, 1, 2].tolist(), nadir=nadir)
         assert out[:, :, 1, 2] == approx(np.array(one))
+
+
+def test_vnb_known():
+    # east along the equator, climbing at 45 degrees
+    v, n, b = pm.ecef2vnb_matrix(7e6, 0, 0, 5000, 5000, 0)
+    half = 0.5**0.5
+    assert v == approx((half, half, 0))
+    assert n == approx((0, 0, 1))
+    assert b == approx((half, -half, 0))
+
+    # circular: B is up, and N is left
+    state = (7e6, 0, 0, 0, 0, 7500)
+    forward, right, down = pm.ecef2lvlh_matrix(*state)
+    v, n, b = pm.ecef2vnb_matrix(*state)
+    assert v == approx(forward)
+    assert n == approx([-value for value in right])
+    assert b == approx([-value for value in down])
+
+
+def test_vnb_inertial_velocity():
+    """from ECEF with the rotation rate, or from the inertial state"""
+    time = datetime(2024, 5, 1, 3)
+    teme = (-3.0e6, 5.5e6, 3.2e6, -4000.0, -5000.0, 4500.0)
+    ecef = pm.teme2ecef_state(*teme, time, force_non_astropy=True)
+
+    matrix = pm.ecef2vnb_matrix(*ecef, rotation_rate=7.292115e-5)
+    for row, axis in zip(matrix, pm.ecef2vnb_matrix(*teme)):
+        assert row == approx(pm.teme2ecef(*axis, time, force_non_astropy=True), abs=1e-8)
+
+    back = pm.vnb2ecef_matrix(*ecef, rotation_rate=7.292115e-5)
+    assert flat(_matmul3(matrix, back)) == approx([1, 0, 0, 0, 1, 0, 0, 0, 1], abs=1e-15)
+
+
+def test_vnb_arrays():
+    np = pytest.importorskip("numpy")
+    rng = np.random.default_rng(0)
+    state = np.concatenate((rng.normal(0, 5e6, (3, 2, 4)), rng.normal(0, 5e3, (3, 2, 4))))
+    out = np.array(pm.ecef2vnb_matrix(*state))
+    assert out.shape == (3, 3, 2, 4)
+    assert np.linalg.det(np.moveaxis(out, (0, 1), (-2, -1))) == approx(np.ones((2, 4)))
+    assert out[:, :, 1, 2] == approx(np.array(pm.ecef2vnb_matrix(*state[:, 1, 2].tolist())))

@@ -194,3 +194,34 @@ def test_arrays():
     assert pm.ray_intersection([7e6], 0, 0, -1, 0, 0)[3].shape == (1,)
     assert pm.ray_intersection([], [], [], [], [], [], 10)[3].shape == (0,)
     assert pm.ray_intersection(7000000, 0, 0, -1, 0, 0)[3] == approx(7e6 - 6378137)
+
+
+@pytest.mark.parametrize("model", ["wgs84", "jupiter"])
+@pytest.mark.parametrize("alt", [-400.0, 12e3, 100e3])
+@pytest.mark.parametrize("above", [0.01, 300.0, 700e3])
+@pytest.mark.parametrize("lat, az", [(-90, 20), (-35, 300), (0, 90), (50, 0), (70, 190)])
+def test_horizon_at_altitude(model, alt, above, lat, az):
+    ell = pm.Ellipsoid.from_name(model)
+    h0 = alt + above
+    hlat, hlon, srange = pm.horizon(lat, 30, h0, az, ell, alt=alt)
+
+    azimuth, _, distance = pm.geodetic2aer(hlat, hlon, alt, lat, 30, h0, ell)
+    assert distance == approx(srange, abs=1e-6)
+    assert (azimuth - az + 180) % 360 - 180 == approx(0, abs=1e-5)
+
+    # the line is level where it touches the surface
+    observer = pm.geodetic2ecef(lat, 30, h0, ell)
+    assert pm.ecef2aer(*observer, hlat, hlon, alt, ell)[1] == approx(0, abs=1e-5)
+
+
+def test_horizon_at_altitude_limits():
+    assert pm.horizon(40, 30, 100e3, 20, alt=100e3) == approx((40, 30, 0))
+    assert all(isnan(v) for v in pm.horizon(40, 30, 99e3, 20, alt=100e3))
+
+
+def test_horizon_at_altitudes():
+    np = pytest.importorskip("numpy")
+    alt = [0, 10e3, 800e3, 700e3]
+    out = np.array(pm.horizon(40, 30, 700e3, 20, alt=alt))
+    for i, a in enumerate(alt):
+        assert out[:, i] == approx(pm.horizon(40, 30, 700e3, 20, alt=a), nan_ok=True)

@@ -48,9 +48,12 @@ Check these before upgrading from 3.2.0.
 * Arrays of observers and times in `azel2radec()` and `radec2azel()`, with one of each per direction.
 * Lines of sight from ECEF positions, for arrays too: where a ray meets the ellipsoid or a constant
   altitude above it, `ray_intersection()`; whether the Earth is between two points, `line_of_sight()`;
-  the horizon of an observer, `horizon()`; and the lowest point of a line, `tangent_point()`.
+  the horizon of an observer, also at an altitude such as the top of the atmosphere, `horizon()`;
+  and the lowest point of a line, `tangent_point()`.
 * Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
   `lvlh2ecef_matrix()`.
+* Orbit axes aligned with the velocity (VNB: velocity, normal, binormal): `ecef2vnb_matrix()`,
+  `vnb2ecef_matrix()`.
 * Point where a signal reflects off the ellipsoid, such as sun glint: `reflection_point()`.
 * Paths of two or more points: `path_length()`, `path_points()` for positions and headings along it,
   and `path_nearest()` for the distance to it.

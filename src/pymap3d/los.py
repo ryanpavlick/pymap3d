@@ -307,9 +307,11 @@ def horizon(
     az: FloatLike,
     ell: Ellipsoid | None = None,
     deg: bool = True,
+    alt: FloatLike = 0.0,
 ) -> tuple:
     """
-    Farthest point of the ellipsoid that an observer can see in a direction
+    Farthest point of the ellipsoid, or of a surface at constant altitude above it, that an observer
+    can see in a direction
 
     Terrain and atmospheric refraction are neglected. Use ``geodetic2aer()`` for the elevation of the
     horizon, which is below zero.
@@ -328,6 +330,8 @@ def horizon(
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    alt : array-like float, optional
+        geodetic altitude of the surface [meters], such as the top of the atmosphere or of clouds
 
     Results
     -------
@@ -338,11 +342,11 @@ def horizon(
     srange : array-like float
         slant range from the observer to the horizon [meters]
 
-    Values are NaN if the observer is below the ellipsoid.
+    Values are NaN if the observer is below the surface.
     """
 
     ell = resolve_ellipsoid(ell)
-    lat0, lon0, h0, az = _floats(lat0, lon0, h0, az)
+    lat0, lon0, h0, az, alt = _floats(lat0, lon0, h0, az, alt)
     if deg:
         lat0, lon0, az = radians(lat0), radians(lon0), radians(az)
 
@@ -351,16 +355,59 @@ def horizon(
     level = [row[0] * sin(az) + row[1] * cos(az) for row in rows]
     up = [row[2] for row in rows]
 
+    slope, distance = _touch_ellipsoid((x, y, z), level, up, h0, 0.0, ell)
+
+    if not _all_zero(alt):
+        # An ellipsoid with longer axes isn't exactly at constant altitude, so adjust the axes until
+        # the lowest point of the line is at the altitude. Start with one that is at the altitude
+        # below the observer, which matters if the observer is barely above the surface.
+        above = h0 - alt
+        longer = alt
+        foot = geodetic2ecef(lat0, lon0, alt, ell=ell, deg=False)
+        for _ in range(2):
+            a, b = ell.semimajor_axis + longer, ell.semiminor_axis + longer
+            squares = [(value / axis) ** 2 for value, axis in zip(foot, (a, a, b))]
+            excess = sum(squares) - 1
+            longer = longer + excess / (2 * ((squares[0] + squares[1]) / a + squares[2] / b))
+
+        for _ in range(6):
+            slope, _ = _touch_ellipsoid((x, y, z), level, up, None, longer, ell)
+            u, v, w = (a + slope * b for a, b in zip(level, up))
+            px, py, pz, distance = tangent_point(x, y, z, u, v, w, ell)
+            longer = longer + alt - ecef2geodetic(px, py, pz, ell=ell)[2]
+        distance = _where(above > 0, distance / sqrt(1 + slope**2), _where(above == 0, 0.0, nan))
+
+    u, v, w = (a + slope * b for a, b in zip(level, up))
+    lat, lon, _ = ecef2geodetic(
+        x + distance * u, y + distance * v, z + distance * w, ell=ell, deg=deg
+    )
+
+    return unwrap_scalar(lat, lon, distance * sqrt(1 + slope**2))
+
+
+def _touch_ellipsoid(position, level, up, h0, longer, ell: Ellipsoid) -> tuple:
+    """
+    Line from a position that touches an ellipsoid, with both axes longer by a distance
+
+    Its direction is level + slope * up. Returns the slope and the multiple of the direction to the
+    ellipsoid. The altitude h0 is for better precision near the surface, if the axes aren't longer.
+    """
+
     # the ellipsoid is a unit sphere if distances are divided by its axes
-    axes = (ell.semimajor_axis, ell.semimajor_axis, ell.semiminor_axis)
-    p = [value / axis for value, axis in zip((x, y, z), axes)]
+    a, b = ell.semimajor_axis + longer, ell.semiminor_axis + longer
+    axes = (a, a, b)
+    p = [value / axis for value, axis in zip(position, axes)]
     f = [value / axis for value, axis in zip(level, axes)]
     g = [value / axis for value, axis in zip(up, axes)]
 
-    # |p|^2 - 1, written so that nearly equal numbers aren't subtracted
     gg, fg, ff = _dot(g, g), _dot(f, g), _dot(f, f)
-    outside = h0 * (2 * _dot(p, g) - h0 * gg)
-    outside = _where(outside >= 0, outside, nan)
+    if h0 is None:
+        outside = _dot(p, p) - 1
+        outside = _where(outside >= 0, outside, 0.0)
+    else:
+        # |p|^2 - 1, written so that nearly equal numbers aren't subtracted
+        outside = h0 * (2 * _dot(p, g) - h0 * gg)
+        outside = _where(outside >= 0, outside, nan)
 
     # The line in direction level + slope * up touches the sphere where
     #   (p . d)^2 = outside * (d . d)
@@ -372,16 +419,10 @@ def horizon(
     root = c1**2 - c2 * c0
     slope = -(c1 + sqrt(_where(root > 0, root, 0.0))) / c2
 
-    u, v, w = (a + slope * b for a, b in zip(level, up))
     d = [a + slope * b for a, b in zip(f, g)]
     distance = -_dot(p, d) / _dot(d, d)
-    distance = _where(outside > 0, distance, 0.0 * outside)
 
-    lat, lon, _ = ecef2geodetic(
-        x + distance * u, y + distance * v, z + distance * w, ell=ell, deg=deg
-    )
-
-    return unwrap_scalar(lat, lon, distance * sqrt(1 + slope**2))
+    return slope, _where(outside > 0, distance, 0.0 * outside)
 
 
 def tangent_point(

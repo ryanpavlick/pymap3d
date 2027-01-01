@@ -92,7 +92,7 @@ from .enu import (
     enu2ecef_matrix,
 )
 from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
-from .lvlh import ecef2lvlh_matrix, lvlh2ecef_matrix
+from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
 from .ned import (
     aer2ned,
     ecef2ned,
@@ -187,6 +187,8 @@ __all__ = [
     "path_points",
     "ecef2lvlh_matrix",
     "lvlh2ecef_matrix",
+    "ecef2vnb_matrix",
+    "vnb2ecef_matrix",
     "rotate_covariance",
     "aer2enu_covariance",
     "dop",

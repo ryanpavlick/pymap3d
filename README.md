@@ -222,6 +222,7 @@ azel2radec radec2azel
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 path_length path_points path_nearest
 ecef2lvlh_matrix lvlh2ecef_matrix
+ecef2vnb_matrix vnb2ecef_matrix
 areaquad
 track1 track2 scircle1 scircle2 ellipse1 departure meanm
 rcurve rsphere
