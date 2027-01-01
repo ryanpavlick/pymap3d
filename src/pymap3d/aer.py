@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from .ecef import ecef2enu, ecef2geodetic, enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid
 from .enu import aer2enu, enu2aer, geodetic2enu
-from ._typing import FloatLike
+from ._typing import FloatLike, TimesLike
 
 try:
     from .eci import ecef2eci, eci2ecef
@@ -173,7 +171,8 @@ def eci2aer(
     lat0: FloatLike,
     lon0: FloatLike,
     h0: FloatLike,
-    t: datetime,
+    t: TimesLike,
+    ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
     delta_ut1: float = 0.0,
@@ -199,8 +198,10 @@ def eci2aer(
            Observer geodetic longitude
     h0 : array-like float
          observer altitude above geodetic ellipsoid (meters)
-    t : datetime.datetime
-        Observation time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
+    ell : Ellipsoid, optional
+        reference ellipsoid
     deg : bool, optional
         true: degrees, false: radians
     delta_ut1 : float, optional
@@ -222,7 +223,7 @@ def eci2aer(
 
     xe, ye, ze = eci2ecef(x, y, z, t, delta_ut1=delta_ut1, xp=xp, yp=yp)
 
-    return ecef2aer(xe, ye, ze, lat0, lon0, h0, deg=deg)
+    return ecef2aer(xe, ye, ze, lat0, lon0, h0, ell, deg=deg)
 
 
 def aer2eci(
@@ -232,7 +233,7 @@ def aer2eci(
     lat0: FloatLike,
     lon0: FloatLike,
     h0: FloatLike,
-    t: datetime,
+    t: TimesLike,
     ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
@@ -257,8 +258,8 @@ def aer2eci(
            Observer geodetic longitude
     h0 : array-like float
          observer altitude above geodetic ellipsoid (meters)
-    t : datetime.datetime
-        Observation time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
     ell : Ellipsoid, optional
           reference ellipsoid
     deg : bool, optional
@@ -272,15 +273,12 @@ def aer2eci(
 
     Returns
     -------
-
-    Earth Centered Inertial x,y,z
-
     x : array-like float
-        ECEF x coordinate (meters)
+        ECI x coordinate (meters)
     y : array-like float
-        ECEF y coordinate (meters)
+        ECI y coordinate (meters)
     z : array-like float
-        ECEF z coordinate (meters)
+        ECI z coordinate (meters)
     """
 
     x, y, z = aer2ecef(az, el, srange, lat0, lon0, h0, ell, deg=deg)

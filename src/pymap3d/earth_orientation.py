@@ -5,7 +5,13 @@ from __future__ import annotations
 import warnings
 
 from datetime import datetime, timedelta, timezone
-from math import cos, pi, sin, tau
+import math
+from math import pi, tau
+
+try:
+    import numpy
+except ImportError:
+    pass
 
 ARCSEC2RAD = pi / 648000.0
 
@@ -41,6 +47,18 @@ _LEAP_SECONDS = (
     (datetime(2015, 7, 1, tzinfo=timezone.utc), 36),
     (datetime(2017, 1, 1, tzinfo=timezone.utc), 37),
 )
+
+
+def cos(x):
+    """cosine of a float, or elementwise of an array"""
+
+    return math.cos(x) if isinstance(x, (float, int)) else numpy.cos(x)
+
+
+def sin(x):
+    """sine of a float, or elementwise of an array"""
+
+    return math.sin(x) if isinstance(x, (float, int)) else numpy.sin(x)
 
 
 def warn_eop_ignored(delta_ut1: float = 0.0, xp: float = 0.0, yp: float = 0.0) -> None:
@@ -133,6 +151,40 @@ def juliandate(time: datetime) -> float:
         - 1524.5
         + C
     )
+
+
+def _juliandate_array(time):
+    """``juliandate()`` of a UTC datetime64[us] array. NaT gives NaN."""
+
+    day = time.astype("datetime64[D]")
+    microsecond = (time - day).astype("int64")
+    second, microsecond = numpy.divmod(microsecond, 1000000)
+    minute, second = numpy.divmod(second, 60)
+    hour, minute = numpy.divmod(minute, 60)
+
+    # same order of operations as juliandate(), to round the same
+    fraction = (((second + microsecond / 1e6) / 60.0 + minute) / 60.0 + hour) / 24.0
+    jd = day.astype("int64") + 2440587.5 + fraction
+
+    return numpy.where(numpy.isnat(time), numpy.nan, jd)
+
+
+def ut1_tt_juliandate(time, delta_ut1: float = 0.0) -> tuple:
+    """Julian dates in UT1 and TT of a datetime, or of a UTC datetime64[us] array"""
+
+    if isinstance(time, datetime):
+        return juliandate(utc_with_offset(time, delta_ut1)), juliandate(utc_to_tt(time))
+
+    effective = numpy.array(
+        [t.replace(tzinfo=None) for t, _ in _LEAP_SECONDS], dtype="datetime64[us]"
+    )
+    tai_utc = numpy.array([leaps for _, leaps in _LEAP_SECONDS])
+    leaps = tai_utc[numpy.maximum(numpy.searchsorted(effective, time, side="right") - 1, 0)]
+
+    ut1 = time + numpy.timedelta64(timedelta(seconds=delta_ut1))
+    tt = time + leaps * numpy.timedelta64(1, "s") + numpy.timedelta64(32184, "ms")
+
+    return _juliandate_array(ut1), _juliandate_array(tt)
 
 
 def julian_centuries(jd: float) -> float:
@@ -314,10 +366,11 @@ def eci_to_ecef_matrix(
     - IAU 1976 precession
     - truncated nutation / apparent sidereal time
     - optional polar motion ``xp`` / ``yp`` in arcseconds
+
+    If ``time`` is a UTC datetime64[us] array, each matrix element is an array of that shape.
     """
 
-    jd_ut1 = juliandate(utc_with_offset(time, delta_ut1))
-    jd_tt = juliandate(utc_to_tt(time))
+    jd_ut1, jd_tt = ut1_tt_juliandate(time, delta_ut1)
     ttt = julian_centuries(jd_tt)
 
     p = precession_matrix(ttt)
@@ -328,22 +381,86 @@ def eci_to_ecef_matrix(
     return matmul3(pm, matmul3(st, matmul3(n, p)))
 
 
+def teme_to_ecef_matrix(
+    time: datetime,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+):
+    """
+    Rotation matrix from TEME (true equator, mean equinox of date) to ECEF.
+
+    By definition of TEME, this is only mean sidereal time and polar motion.
+    ``time`` is as for ``eci_to_ecef_matrix()``.
+    """
+
+    jd_ut1, _ = ut1_tt_juliandate(time, delta_ut1)
+
+    return matmul3(polar_motion_matrix(xp, yp), rotation_z(greenwich_mean_sidereal_time(jd_ut1)))
+
+
+def teme_to_ecef_matrix_rate(
+    time: datetime,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+):
+    """Time derivative of ``teme_to_ecef_matrix()``, per second"""
+
+    jd_ut1, _ = ut1_tt_juliandate(time, delta_ut1)
+
+    return matmul3(polar_motion_matrix(xp, yp), _sidereal_rotation_rate(jd_ut1))
+
+
+def _sidereal_rotation_rate(jd_ut1):
+    """Time derivative of ``rotation_z(greenwich_mean_sidereal_time(jd_ut1))``, per second"""
+
+    # derivative of greenwich_mean_sidereal_time(), whose other terms are negligible
+    rate = (876600 * 3600 + 8640184.812866) / (36525.0 * 86400.0) * tau / 86400.0
+
+    gmst = greenwich_mean_sidereal_time(jd_ut1)
+    c = rate * cos(gmst)
+    s = rate * sin(gmst)
+
+    return ((-s, c, 0.0), (-c, -s, 0.0), (0.0, 0.0, 0.0))
+
+
+def _j2000_to_mean_equinox_matrix(ttt):
+    """The slowly changing part of ``eci_to_ecef_matrix()``: all but mean sidereal time"""
+
+    return matmul3(
+        rotation_z(equation_of_equinoxes(ttt)), matmul3(nutation_matrix(ttt), precession_matrix(ttt))
+    )
+
+
 def eci_to_ecef_matrix_rate(
     time: datetime,
     delta_ut1: float = 0.0,
     xp: float = 0.0,
     yp: float = 0.0,
-    dt_seconds: float = 0.5,
 ):
     """
-    Time derivative of the ECI->ECEF rotation matrix.
+    Time derivative of ``eci_to_ecef_matrix()``, per second
 
-    Uses a central difference over the same Earth-orientation model as
-    ``eci_to_ecef_matrix()``.
+    A difference over a short time isn't accurate, as Julian date is rounded to 40 microseconds.
+    So the derivative of Earth rotation is exact, and only precession and nutation, which change
+    slowly, use a difference: over two hours.
     """
 
-    dt = timedelta(seconds=dt_seconds)
-    c_plus = eci_to_ecef_matrix(time + dt, delta_ut1=delta_ut1, xp=xp, yp=yp)
-    c_minus = eci_to_ecef_matrix(time - dt, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    jd_ut1, jd_tt = ut1_tt_juliandate(time, delta_ut1)
+    ttt = julian_centuries(jd_tt)
+    hour = 1.0 / (24.0 * 36525.0)
 
-    return matscale3(matsub3(c_plus, c_minus), 1.0 / (2.0 * dt_seconds))
+    slow = _j2000_to_mean_equinox_matrix(ttt)
+    slow_rate = matscale3(
+        matsub3(
+            _j2000_to_mean_equinox_matrix(ttt + hour), _j2000_to_mean_equinox_matrix(ttt - hour)
+        ),
+        1.0 / 7200.0,
+    )
+
+    spin = matmul3(_sidereal_rotation_rate(jd_ut1), slow)
+    drift = matmul3(rotation_z(greenwich_mean_sidereal_time(jd_ut1)), slow_rate)
+    rate = tuple(tuple(spin[i][j] + drift[i][j] for j in range(3)) for i in range(3))
+
+    return matmul3(polar_motion_matrix(xp, yp), rate)

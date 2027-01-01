@@ -1,5 +1,6 @@
 """Edge cases: poles, very large circles, unusual planets and types of input"""
 
+from datetime import datetime, timedelta, timezone
 from math import isnan
 
 import pytest
@@ -9,6 +10,17 @@ import pymap3d as pm
 import pymap3d.haversine
 import pymap3d.lox
 import pymap3d.vincenty
+
+T = datetime(2024, 5, 6, 7, 8, 9)
+ENGINES = [True, False]
+
+
+@pytest.fixture(params=ENGINES, ids=["internal", "astropy"])
+def internal(request):
+    if not request.param:
+        pytest.importorskip("astropy")
+    return request.param
+
 
 @pytest.mark.parametrize("name", ["wgs84", "mars", "jupiter", "saturn"])
 def test_latitude_round_trip(name):
@@ -87,6 +99,78 @@ def test_spherical():
     assert pm.geodetic2spherical(90 - 1e-7, 0, 0)[0] == approx(90 - 1e-7, abs=1e-9)
 
 
+@pytest.mark.parametrize("lat", [90, -90])
+def test_observer_at_pole(lat, internal):
+    """the same as very close to the pole"""
+
+    near = lat * (1 - 1e-9)
+    for func in (pm.azel2radec, pm.radec2azel):
+        out = func(30, 40, lat, 20, T, force_non_astropy=internal)
+        assert out == approx(func(30, 40, near, 20, T, force_non_astropy=internal), abs=1e-5)
+
+
+def test_zenith():
+    lat, lon = -30.648291030163413, 103.83433323422554
+    ra, dec = pm.azel2radec(10, 90, lat, lon, T, force_non_astropy=True)
+
+    assert pm.radec2azel(ra, dec, lat, lon, T, force_non_astropy=True)[1] == approx(90, abs=1e-6)
+
+
+def test_string_with_offset(internal):
+    text = "2020-01-01T05:00:00+05:00"
+    aware = datetime(2020, 1, 1, 5, tzinfo=timezone(timedelta(hours=5)))
+
+    for func, args in (
+        (pm.azel2radec, (30, 40, 50, 60)),
+        (pm.radec2azel, (30, 40, 50, 60)),
+        (pm.eci2ecef, (7e6, 1e6, 2e6)),
+        (pm.ecef2teme, (7e6, 1e6, 2e6)),
+        (pm.eci2ecef_state, (7e6, 1e6, 2e6, 1e3, 2e3, 3e3)),
+        (pm.datetime2sidereal, (0.1,)),
+    ):
+        args = (text, *args) if func is pm.datetime2sidereal else (*args, text)
+        out = func(*args, force_non_astropy=internal)
+        args = tuple(aware if v is text else v for v in args)
+        assert out == approx(func(*args, force_non_astropy=internal), rel=1e-12)
+
+
+def test_missing_time(internal):
+    pd = pytest.importorskip("pandas")
+
+    times = pd.Series(pd.to_datetime(["2020-01-01T05:00+05:00", None]))
+    for time in (times, list(times)):
+        x = pm.eci2ecef(7e6, 0, 0, time, force_non_astropy=internal)[0]
+        t = datetime(2020, 1, 1)
+        assert x[0] == approx(pm.eci2ecef(7e6, 0, 0, t, force_non_astropy=internal)[0])
+        assert isnan(x[1])
+
+    assert isnan(pm.eci2ecef(7e6, 0, 0, pd.NaT, force_non_astropy=internal)[0])
+
+
+@pytest.mark.parametrize("name", ["eci2ecef", "ecef2eci", "teme2ecef", "ecef2teme"])
+def test_position_types(name, internal):
+    np = pytest.importorskip("numpy")
+    pd = pytest.importorskip("pandas")
+
+    v = np.array([6.4e6, 7e6])
+    for state in (False, True):
+        func = getattr(pm, name + "_state" * state)
+        rest = (1.0, 2.0, 3.0) if state else ()
+        expected = func(v, v, 0.0, *rest, T, force_non_astropy=internal)
+        for kind in (list, pd.Series):
+            out = func(kind(v), kind(v), 0.0, *rest, T, force_non_astropy=internal)
+            np.testing.assert_allclose(out, expected, rtol=1e-14)
+
+
+def test_sidereal_array(internal):
+    np = pytest.importorskip("numpy")
+
+    times = np.array([T, T + timedelta(hours=1)])
+    out = pm.datetime2sidereal(times, 0.1, force_non_astropy=internal)
+    expected = [pm.datetime2sidereal(t, 0.1, force_non_astropy=internal) for t in times]
+    assert list(out) == approx(expected)
+
+
 def test_enu2aer_keeps_type():
     np = pytest.importorskip("numpy")
 
@@ -110,6 +194,14 @@ def test_enu2aer_keeps_type():
         np.testing.assert_allclose(out, expected)
     assert isinstance(pm.geodetic2aer(e, n, u, 0, 0, 0)[0], pd.Series)
     assert isinstance(pm.geodetic2conformal(e), pd.Series)
+
+
+def test_eci2aer_ellipsoid():
+    ell = pm.Ellipsoid.from_name("jupiter")
+    aer = (30, 40, 1e7)
+
+    eci = pm.aer2eci(*aer, 10, 20, 30, T, ell)
+    assert pm.eci2aer(*eci, 10, 20, 30, T, ell) == approx(aer, rel=1e-6)
 
 
 def test_vdist_mixed_radians():

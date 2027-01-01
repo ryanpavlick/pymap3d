@@ -28,6 +28,10 @@ FUNCS = {
     "loxodrome_direct": (pymap3d.lox.loxodrome_direct, (1.0, 2.0, 3e3, 4.0)),
     "loxodrome_direct_east": (pymap3d.lox.loxodrome_direct, (1.0, 2.0, 3e3, 90.0)),
     "geodetic2isometric": (lambda a: (pm.geodetic2isometric(a),), (45.0,)),
+    "eci2geodetic": (lambda a, b, c: pm.eci2geodetic(a, b, c, t0), xyz),
+    "geodetic2eci": (lambda a, b, c: pm.geodetic2eci(a, b, c, t0), obs),
+    "eci2aer": (lambda a, b, c: pm.eci2aer(a, b, c, *obs, t0), xyz),
+    "aer2eci": (lambda a, b, c: pm.aer2eci(a, b, c, *obs, t0), (1.0, 2.0, 3e5)),
 }
 
 
@@ -45,6 +49,17 @@ def check(func, args, shape):
 @pytest.mark.parametrize("name", FUNCS)
 def test_shape(name, shape):
     check(*FUNCS[name], shape)
+
+
+@pytest.mark.parametrize("force_non_astropy", [True, False])
+@pytest.mark.parametrize("shape", [(), (1,), (3,), (1, 3), (3, 1), (1, 1)])
+@pytest.mark.parametrize("func", [pm.eci2ecef, pm.ecef2eci, pm.eci2ecef_state, pm.ecef2eci_state])
+def test_shape_eci(func, shape, force_non_astropy):
+    if not force_non_astropy:
+        pytest.importorskip("astropy")
+
+    args = (*xyz, *obs) if func in (pm.eci2ecef_state, pm.ecef2eci_state) else xyz
+    check(lambda *a: func(*a, t0, force_non_astropy=force_non_astropy), args, shape)
 
 
 def test_eci_shape_mismatch():
@@ -67,6 +82,30 @@ def check_mixed(func, args):
 @pytest.mark.parametrize("name", FUNCS)
 def test_mixed(name):
     check_mixed(*FUNCS[name])
+
+
+@pytest.mark.parametrize("force_non_astropy", [True, False])
+@pytest.mark.parametrize("func", [pm.eci2ecef, pm.ecef2eci])
+def test_mixed_eci(func, force_non_astropy):
+    if not force_non_astropy:
+        pytest.importorskip("astropy")
+
+    check_mixed(lambda *a: func(*a, t0, force_non_astropy=force_non_astropy), xyz)
+
+
+@pytest.mark.parametrize("force_non_astropy", [True, False])
+@pytest.mark.parametrize("func", [pm.eci2ecef_state, pm.ecef2eci_state])
+def test_mixed_state(func, force_non_astropy):
+    if not force_non_astropy:
+        pytest.importorskip("astropy")
+
+    ref = func(*xyz, *obs, t0, force_non_astropy=force_non_astropy)
+    r = np.full(3, xyz[0])
+    v = np.full(3, obs[2])
+    for args in [(r, *xyz[1:], *obs), (*xyz, *obs[:2], v), (r, *xyz[1:], *obs[:2], v)]:
+        out = func(*args, t0, force_non_astropy=force_non_astropy)
+        for o, expected in zip(out, ref):
+            assert o == approx(np.full(3, expected), rel=1e-9, abs=1e-6)
 
 
 @pytest.mark.parametrize("lat,lon", [(10.0, [20.0, 30.0, 40.0]), ([10.0, 20.0, 30.0], 20.0)])

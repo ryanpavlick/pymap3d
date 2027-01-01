@@ -5,7 +5,6 @@ as well as related ENU (east, north, up) and ECI (earth-centered inertial) frame
 from __future__ import annotations
 
 import warnings
-from datetime import datetime
 
 try:
     from numpy import empty_like, finfo, where
@@ -14,7 +13,7 @@ except ImportError:
 
 from math import pi
 
-from ._typing import FloatArray, FloatLike, NDArray
+from ._typing import FloatArray, FloatLike, NDArray, TimesLike
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
@@ -483,7 +482,7 @@ def eci2geodetic(
     x: FloatLike,
     y: FloatLike,
     z: FloatLike,
-    t: datetime,
+    t: TimesLike,
     ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
@@ -492,7 +491,7 @@ def eci2geodetic(
     yp: float = 0.0,
 ) -> tuple:
     """
-    convert Earth Centered Internal ECI to geodetic coordinates
+    convert Earth-centered inertial ECI to geodetic coordinates
 
     J2000 time
 
@@ -504,8 +503,8 @@ def eci2geodetic(
         ECI y-location [meters]
     z : array-like float
         ECI z-location [meters]
-    t : datetime.datetime, float
-        UTC time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
     ell : Ellipsoid, optional
         planet ellipsoid model
     deg : bool, optional
@@ -538,7 +537,7 @@ def geodetic2eci(
     lat: FloatLike,
     lon: FloatLike,
     alt: FloatLike,
-    t: datetime,
+    t: TimesLike,
     ell: Ellipsoid | None = None,
     *,
     deg: bool = True,
@@ -547,7 +546,7 @@ def geodetic2eci(
     yp: float = 0.0,
 ) -> tuple:
     """
-    convert geodetic coordinates to Earth Centered Internal ECI
+    convert geodetic coordinates to Earth-centered inertial ECI
 
     J2000 frame
 
@@ -559,8 +558,8 @@ def geodetic2eci(
         geodetic longitude
     alt : array-like float
         altitude above ellipsoid  (meters)
-    t : datetime.datetime, float
-        UTC time
+    t : datetime.datetime, or a list or array of these
+        UTC time. Use one time for all points, or one time per point.
     ell : Ellipsoid, optional
         planet ellipsoid model
     deg : bool, optional

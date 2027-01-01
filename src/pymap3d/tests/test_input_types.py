@@ -1,5 +1,6 @@
 """Inputs accepted by version 3.2.0 beyond scalars and NumPy arrays"""
 
+from datetime import datetime
 from math import radians
 import warnings
 
@@ -11,6 +12,10 @@ import pymap3d.los
 import pymap3d.rsphere
 import pymap3d.vincenty as vincenty
 from pymap3d import dca, latitude, nvector, nwu, sez
+from pymap3d.timeconv import str2dt
+
+t0 = datetime(2020, 1, 5, 10)
+iso = "2020-01-05T10:00:00"
 
 FUNCS = [
     (pm.ecef2geodetic, (7e6, 1e6, 1e6)),
@@ -57,6 +62,51 @@ def test_new_keywords_do_not_warn():
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
         vincenty.vdist(lat1=1.0, lon1=2.0, lat2=3.0, lon2=4.0)
+
+
+@pytest.mark.parametrize("text", ["January 5, 2020 10:00", "1/5/2020 10:00", "5 Jan 2020 10:00"])
+def test_str2dt_free_form(text):
+    pytest.importorskip("dateutil")
+    assert str2dt(text) == t0
+
+
+def test_str2dt_invalid():
+    with pytest.raises(ValueError):
+        str2dt("not a date")
+
+
+@pytest.mark.parametrize("times", [[iso, iso], (iso, iso), [t0, t0], [iso, t0]])
+def test_str2dt_sequence(times):
+    assert str2dt(times) == [t0, t0]
+
+
+def test_str2dt_empty():
+    assert str2dt([]) == []
+
+
+@pytest.mark.parametrize("dtype", [None, object])
+def test_str2dt_string_array(dtype):
+    np = pytest.importorskip("numpy")
+    assert str2dt(np.array([iso, iso], dtype=dtype)) == [t0, t0]
+
+
+def test_str2dt_pandas():
+    pd = pytest.importorskip("pandas")
+    times = pd.to_datetime([iso, iso])
+
+    for obj in (times, pd.Series(times)):
+        assert list(str2dt(obj)) == [t0, t0]
+    assert str2dt(pd.Series([iso, iso])) == [t0, t0]
+
+
+def test_str2dt_xarray():
+    xr = pytest.importorskip("xarray")
+    np = pytest.importorskip("numpy")
+    times = xr.DataArray(np.array([iso, iso], dtype="datetime64[ns]"))
+
+    assert list(str2dt(times)) == [t0, t0]
+    assert str2dt(times[0]) == t0
+    assert isinstance(str2dt(times[0]), datetime)
 
 
 @pytest.mark.parametrize(
