@@ -8,6 +8,8 @@ Example:
     python -m pymap3d geodetic2ecef 40.7128 -74.0060 10
 """
 
+from __future__ import annotations
+
 import argparse
 from datetime import datetime
 import inspect
@@ -175,13 +177,10 @@ def _format_scalar(value: Any, precision: int | None) -> str:
 
 def _to_jsonable(value: Any) -> Any:
     """Convert results into JSON-serializable structures."""
-    match value:
-        case tuple():
-            return [_to_jsonable(v) for v in value]
-        case list():
-            return [_to_jsonable(v) for v in value]
-        case datetime():
-            return value.isoformat()
+    if isinstance(value, (tuple, list)):
+        return [_to_jsonable(v) for v in value]
+    if isinstance(value, datetime):
+        return value.isoformat()
 
     return value
 
@@ -192,13 +191,9 @@ def _emit_result(result: Any, output_mode: str, precision: int | None) -> None:
         print(json.dumps(_to_jsonable(result)))
         return
 
-    match result:
-        case tuple():
-            print(" ".join(_format_scalar(x, precision) for x in result))
-            return
-        case list():
-            print(" ".join(_format_scalar(x, precision) for x in result))
-            return
+    if isinstance(result, (tuple, list)):
+        print(" ".join(_format_scalar(x, precision) for x in result))
+        return
 
     print(_format_scalar(result, precision))
 

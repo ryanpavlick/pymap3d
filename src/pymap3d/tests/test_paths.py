@@ -90,7 +90,7 @@ def test_arrays():
     assert out.shape == (4, 2, 3)
     for i in np.ndindex(lat.shape):
         one = pm.path_nearest(float(lat[i]), float(lon[i]), LATS, LONS)
-        assert out[(slice(None), *i)] == approx(np.array(one), nan_ok=True, abs=1e-6)
+        assert out[(slice(None),) + i] == approx(np.array(one), nan_ok=True, abs=1e-6)
 
     along = np.array([-5.0, 0.0, 1e5, 1e6, 5e6, 1e9, np.nan])
     out = np.array(pm.path_points(LATS, np.array(LONS), along))

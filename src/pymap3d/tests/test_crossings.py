@@ -176,8 +176,8 @@ def test_arrays():
         assert np.isfinite(lat).any()
         for i in np.ndindex(3, 4):
             one = func(*(a[i] for a in args))
-            assert lat[(slice(None), *i)] == approx(one[0], abs=1e-9, nan_ok=True)
-            assert lon[(slice(None), *i)] == approx(one[1], abs=1e-8, nan_ok=True)
+            assert lat[(slice(None),) + i] == approx(one[0], abs=1e-9, nan_ok=True)
+            assert lon[(slice(None),) + i] == approx(one[1], abs=1e-8, nan_ok=True)
 
         assert func(*(np.empty(0) for _ in args))[0].shape == (2, 0)
 

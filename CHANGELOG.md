@@ -79,6 +79,8 @@ Check these before upgrading from 3.2.0.
 
 ### Fixed
 
+* The command-line interface works with Python 3.9.
+* Missing times (NaT) give NaN with older versions of Astropy too.
 * `ecef2geodetic()`: latitude error that grew with altitude, tens of meters at GNSS altitude.
 * `ecef2geodetic()`: integer overflow that gave NaN for int32 input.
 * `vdist()`: identical or nearly antipodal pairs no longer affect other pairs in the same array.
@@ -107,4 +109,5 @@ Check these before upgrading from 3.2.0.
 ### Performance
 
 * `import pymap3d` no longer imports Astropy, which is loaded when first needed.
+* Functions for paths, lines of sight, orbit axes and uncertainty are loaded when first used.
 * The pure-Python ECI transforms are vectorized.

@@ -66,6 +66,7 @@ def azel2radec_astropy(
     """azel2radec using Astropy
     see azel2radec() for description
     """
+    from numpy import errstate
     from astropy import units as u
     from astropy.coordinates import ICRS, AltAz, EarthLocation, SkyCoord
     from astropy.time import Time
@@ -73,15 +74,17 @@ def azel2radec_astropy(
     az_deg, el_deg, lat_deg, lon_deg, time = _match_observers(
         az_deg, el_deg, lat_deg, lon_deg, time
     )
-    obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
+    # values are NaN for missing times
+    with errstate(invalid="ignore"):
+        obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
 
-    direc = AltAz(
-        location=obs, obstime=Time(time), az=az_deg * u.deg, alt=el_deg * u.deg
-    )
+        direc = AltAz(
+            location=obs, obstime=Time(time), az=az_deg * u.deg, alt=el_deg * u.deg
+        )
 
-    sky = SkyCoord(direc.transform_to(ICRS()))
+        sky = SkyCoord(direc.transform_to(ICRS()))
 
-    return unwrap_scalar(*_missing2nan(sky.ra.deg, sky.dec.deg))
+        return unwrap_scalar(*_missing2nan(sky.ra.deg, sky.dec.deg))
 
 
 def _match_observers(lon, lat, lat0, lon0, time) -> tuple:
@@ -155,6 +158,7 @@ def radec2azel_astropy(
     see radec2azel() for description
     """
 
+    from numpy import errstate
     from astropy import units as u
     from astropy.coordinates import AltAz, Angle, EarthLocation, SkyCoord
     from astropy.time import Time
@@ -162,12 +166,14 @@ def radec2azel_astropy(
     ra_deg, dec_deg, lat_deg, lon_deg, time = _match_observers(
         ra_deg, dec_deg, lat_deg, lon_deg, time
     )
-    obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
+    # values are NaN for missing times
+    with errstate(invalid="ignore"):
+        obs = EarthLocation(lat=lat_deg * u.deg, lon=lon_deg * u.deg)
 
-    points = SkyCoord(
-        Angle(ra_deg, unit=u.deg), Angle(dec_deg, unit=u.deg), equinox="J2000.0"
-    )
+        points = SkyCoord(
+            Angle(ra_deg, unit=u.deg), Angle(dec_deg, unit=u.deg), equinox="J2000.0"
+        )
 
-    altaz = points.transform_to(AltAz(location=obs, obstime=Time(time)))
+        altaz = points.transform_to(AltAz(location=obs, obstime=Time(time)))
 
-    return unwrap_scalar(*_missing2nan(altaz.az.degree, altaz.alt.degree))
+        return unwrap_scalar(*_missing2nan(altaz.az.degree, altaz.alt.degree))

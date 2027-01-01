@@ -51,7 +51,7 @@ def test_arrays():
     assert out.shape == (4, 2, 3)
     for i in np.ndindex(lon.shape):
         one = pm.reflection_point(*a, *(float(v[i]) for v in b))
-        assert out[(slice(None), *i)] == approx(np.array(one), nan_ok=True)
+        assert out[(slice(None),) + i] == approx(np.array(one), nan_ok=True)
 
 
 def test_reflection_and_line_of_sight():

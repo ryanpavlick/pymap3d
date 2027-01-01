@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from math import nan, pi
+from typing import Any
 
 from ._typing import FloatLike
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
@@ -197,9 +198,9 @@ def gcxsc(
     # half way around the equator is longer than half way around the poles
     reached = (abs(found[0][3]) <= 1.005 * half) | (abs(found[1][3]) <= 1.005 * half)
     good = known & found[0][2] & found[1][2] & reached
-    found = [(_where(good, lat, nan), _where(good, lon, nan)) for lat, lon, _, _ in found]
+    pair = [(_where(good, lat, nan), _where(good, lon, nan)) for lat, lon, _, _ in found]
 
-    return _pair(found, deg)
+    return _pair(pair, deg)
 
 
 def scxsc(
@@ -263,7 +264,8 @@ def scxsc(
     known = known & (between > _TOUCH)
     radius = _mean_radius(ell)
     # meters around the first circle per degree of azimuth
-    scale = radius * abs(sin(rng1 / radius)) * pi / 180
+    scale: Any = abs(sin(rng1 / radius))
+    scale = scale * radius * pi / 180
 
     case = lat1, lon1, azim, rng1, lat2, lon2, rng2, scale
 

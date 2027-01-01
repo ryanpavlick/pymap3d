@@ -870,7 +870,11 @@ def _teme_state_astropy(x, y, z, vx, vy, vz, t: TimesLike, *, inverse: bool) -> 
 
 
 def _match_times(time, *values) -> tuple:
-    """If there is more than one time, expand the times and values to the same shape"""
+    """
+    If there is more than one time, expand the times and values to the same shape
+
+    Values are NaN where the time is missing (NaT).
+    """
 
     times = times2array(time)
     if times is None:
@@ -881,6 +885,12 @@ def _match_times(time, *values) -> tuple:
         # Astropy doesn't accept an empty array of times, and any time will do
         return datetime(2000, 1, 1), *expanded
 
+    missing = numpy.isnat(times)
+    if missing.any():
+        # some versions of Astropy don't accept missing times (NaT)
+        times = numpy.where(missing, numpy.datetime64("2000-01-01", "us"), times)
+        expanded = [numpy.where(missing, numpy.nan, v) for v in expanded]
+
     return times, *expanded
 
 
@@ -890,10 +900,6 @@ def _match_utc(time, *values) -> tuple:
     time, *matched = _match_times(time, *values)
     if not getattr(time, "shape", ()):
         return str2dt(time), *matched
-
-    missing = numpy.isnat(time)
-    if missing.any():
-        matched = [numpy.where(missing, numpy.nan, v) for v in matched]
 
     return time, *matched
 

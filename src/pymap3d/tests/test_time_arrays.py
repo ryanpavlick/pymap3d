@@ -132,6 +132,20 @@ def test_missing_time_is_nan(func, force_non_astropy):
         assert np.isnan(v).tolist() == [False, True]
 
 
+@pytest.mark.filterwarnings("error:invalid value:RuntimeWarning")
+@pytest.mark.parametrize(
+    "func, other", [(pm.azel2radec, (30, 40, 50, -70)), (pm.radec2azel, (30, 40, 50, -70))]
+)
+def test_missing_time_azel(func, other):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("astropy")
+
+    times = np.array(["2020-01-01", "NaT"], dtype="datetime64[us]")
+    for v, one in zip(func(*other, times), func(*other, times[0])):
+        assert v[0] == approx(one)
+        assert np.isnan(v[1])
+
+
 def test_functions_using_eci():
     np = pytest.importorskip("numpy")
 

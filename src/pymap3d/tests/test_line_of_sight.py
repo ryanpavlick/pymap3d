@@ -188,7 +188,7 @@ def test_arrays():
         assert out.shape[-2:] == full[0].shape
         for i in np.ndindex(full[0].shape):
             one = np.array(func(*(float(v[i]) for v in full)), dtype=float)
-            assert out[(..., *i)] == approx(one, rel=1e-12, abs=1e-6, nan_ok=True)
+            assert out[(...,) + i] == approx(one, rel=1e-12, abs=1e-6, nan_ok=True)
 
     assert pm.line_of_sight(*p, *q).dtype == bool
     assert pm.ray_intersection([7e6], 0, 0, -1, 0, 0)[3].shape == (1,)
