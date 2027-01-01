@@ -169,7 +169,20 @@ if TYPE_CHECKING:
     from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
     from .paths import path_length, path_nearest, path_points
-    from .quaternion import quaternion2ypr, ypr2quaternion
+    from .quaternion import (
+        matrix2quaternion,
+        quaternion2matrix,
+        quaternion2ypr,
+        quaternion_conjugate,
+        quaternion_divide,
+        quaternion_interpolate,
+        quaternion_inverse,
+        quaternion_multiply,
+        quaternion_norm,
+        quaternion_normalize,
+        quaternion_rotate,
+        ypr2quaternion,
+    )
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
@@ -197,6 +210,16 @@ _LAZY = {
     "path_points": "paths",
     "quaternion2ypr": "quaternion",
     "ypr2quaternion": "quaternion",
+    "quaternion2matrix": "quaternion",
+    "matrix2quaternion": "quaternion",
+    "quaternion_multiply": "quaternion",
+    "quaternion_divide": "quaternion",
+    "quaternion_conjugate": "quaternion",
+    "quaternion_inverse": "quaternion",
+    "quaternion_norm": "quaternion",
+    "quaternion_normalize": "quaternion",
+    "quaternion_rotate": "quaternion",
+    "quaternion_interpolate": "quaternion",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
     "ellipse1": "tracks",
@@ -238,6 +261,16 @@ __all__ = [
     "Geoid",
     "quaternion2ypr",
     "ypr2quaternion",
+    "quaternion2matrix",
+    "matrix2quaternion",
+    "quaternion_multiply",
+    "quaternion_divide",
+    "quaternion_conjugate",
+    "quaternion_inverse",
+    "quaternion_norm",
+    "quaternion_normalize",
+    "quaternion_rotate",
+    "quaternion_interpolate",
     "body_matrix",
     "matrix2ypr",
     "ned2body_matrix",

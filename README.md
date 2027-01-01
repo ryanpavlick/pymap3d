@@ -264,6 +264,9 @@ nwu2aer  nwu2ecef   nwu2geodetic
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
 quaternion2ypr ypr2quaternion matrix2ypr
+quaternion2matrix matrix2quaternion
+quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
+quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
@@ -517,6 +520,17 @@ ROS uses other axes: ENU, with body `y` left and `z` up. For a ROS quaternion `x
 ```python
 yaw, pitch, roll = pm.quaternion2ypr((w + z, x + y, x - y, w - z))
 ```
+
+Combine, apply and interpolate quaternions, for one or for arrays of shape `(..., 4)`:
+
+```python
+q = pm.quaternion_multiply(q_ned_from_body, q_body_from_camera)  # the right one is applied first
+n, e, d = pm.quaternion_rotate(q, x, y, z)
+q = pm.quaternion_interpolate(q1, q2, fraction)
+matrix = pm.quaternion2matrix(q)
+```
+
+Matlab `quatrotate()` does the opposite rotation, since it rotates the axes instead of the vector.
 
 The composed body transforms can use any of the supported local parent frames:
 `frame="ned"`, `frame="enu"`, `frame="nwu"`, or `frame="sez"`.
