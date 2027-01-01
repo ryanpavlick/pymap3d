@@ -141,7 +141,9 @@ def ecef2geodetic(
     E = sqrt(ell.semimajor_axis**2 - ell.semiminor_axis**2)
 
     # eqn. 4a
-    u = sqrt(0.5 * (r**2 - E**2) + 0.5 * hypot(r**2 - E**2, 2 * E * z))
+    u2 = 0.5 * (r**2 - E**2) + 0.5 * hypot(r**2 - E**2, 2 * E * z)
+    # can't be negative, but on some platforms rounding makes it so near the center of the Earth
+    u = sqrt(0.5 * (u2 + abs(u2)))
 
     hxy = hypot(x, y)
 
