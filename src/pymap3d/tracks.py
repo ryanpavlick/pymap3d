@@ -1,11 +1,13 @@
-"""Points along a path from a heading, and around a circle. These use Karney's geodesics."""
+"""Points along a path from a heading, and around a circle or ellipse. These use Karney's geodesics."""
 
 from __future__ import annotations
 
+from math import tau
+
 from ._typing import FloatLike
 from .ellipsoid import Ellipsoid
-from .karney import geodesic_direct
-from .mathfun import linspace
+from .karney import geodesic_direct, geodesic_inverse
+from .mathfun import atan2, cos, degrees, hypot, linspace, sin
 from .utils import match_shapes, sequence2array
 
 try:
@@ -13,7 +15,7 @@ try:
 except ImportError:
     pass
 
-__all__ = ["track1", "scircle1"]
+__all__ = ["track1", "scircle1", "scircle2", "ellipse1"]
 
 
 def track1(
@@ -104,10 +106,120 @@ def scircle1(
     lat0, lon0, rng = match_shapes(*sequence2array(lat0, lon0, rng))
 
     # the last azimuth is zero instead of a full turn, so that the circle is exactly closed
-    turn = 360.0 if deg else 6.283185307179586
+    turn = 360.0 if deg else tau
     azimuths = [f * turn for f in _fractions(npts)[:-1]] + [0.0]
 
     return _points([(lat0, lon0, azim, rng) for azim in azimuths], ell, deg)
+
+
+def scircle2(
+    lat0: FloatLike,
+    lon0: FloatLike,
+    lat1: FloatLike,
+    lon1: FloatLike,
+    ell: Ellipsoid | None = None,
+    npts: int = 100,
+    deg: bool = True,
+) -> tuple:
+    """
+    Points around the small circle that has a center, and goes through another point
+
+    like Matlab scircle2()
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the center
+    lon0 : array-like float
+        geodetic longitude of the center
+    lat1 : array-like float
+        geodetic latitude of a point on the circle
+    lon1 : array-like float
+        geodetic longitude of a point on the circle
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    npts : int, optional
+        number of points, clockwise from north. The last is the same as the first.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array of float, or list if NumPy isn't available
+        geodetic latitudes of the points
+    lon : array of float, or list if NumPy isn't available
+        geodetic longitudes of the points
+
+    Arrays give one circle each. The first dimension of the results is around the circle. The given
+    point is on the circle, but usually between two of the results.
+    """
+
+    radius, _, _ = geodesic_inverse(lat0, lon0, lat1, lon1, ell=ell, deg=deg)
+
+    return scircle1(lat0, lon0, radius, ell, npts, deg)
+
+
+def ellipse1(
+    lat0: FloatLike,
+    lon0: FloatLike,
+    semimajor: FloatLike,
+    semiminor: FloatLike,
+    azim: FloatLike = 0.0,
+    ell: Ellipsoid | None = None,
+    npts: int = 100,
+    deg: bool = True,
+) -> tuple:
+    """
+    Points around an ellipse on the ground, such as the uncertainty of a position
+
+    like Matlab ellipse1(), except that the size is given by both semi-axes, in meters, instead of
+    semi-major axis and eccentricity
+
+    Parameters
+    ----------
+    lat0 : array-like float
+        geodetic latitude of the center
+    lon0 : array-like float
+        geodetic longitude of the center
+    semimajor : array-like float
+        ground distance from the center to the ellipse, in the direction of azim [meters]
+    semiminor : array-like float
+        ground distance from the center to the ellipse, perpendicular to azim [meters]
+    azim : array-like float, optional
+        direction of the semi-major axis, clockwise from north
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    npts : int, optional
+        number of points, clockwise from azim. The last is the same as the first.
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array of float, or list if NumPy isn't available
+        geodetic latitudes of the points
+    lon : array of float, or list if NumPy isn't available
+        geodetic longitudes of the points
+
+    Arrays give one ellipse each. The first dimension of the results is around the ellipse.
+
+    Distances and directions from the center are those of an ellipse in a plane. This is a true
+    ellipse only if it is small compared to the Earth.
+    """
+
+    lat0, lon0, semimajor, semiminor, azim = match_shapes(
+        *sequence2array(lat0, lon0, semimajor, semiminor, azim)
+    )
+
+    cases = []
+    for angle in [f * tau for f in _fractions(npts)[:-1]] + [0.0]:
+        along, across = semimajor * cos(angle), semiminor * sin(angle)
+        direction = atan2(across, along)
+        if deg:
+            direction = degrees(direction)
+        cases.append((lat0, lon0, azim + direction, hypot(along, across)))
+
+    return _points(cases, ell, deg)
 
 
 def _fractions(npts: int) -> list:

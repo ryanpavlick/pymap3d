@@ -162,7 +162,7 @@ from .nvector import (
     nvector_intersection,
 )
 
-from .tracks import scircle1, track1
+from .tracks import ellipse1, scircle1, scircle2, track1
 from .rcurve import parallel, meridian, transverse, geocentric_radius
 
 __all__ = [
@@ -173,6 +173,8 @@ __all__ = [
     "areaquad",
     "track1",
     "scircle1",
+    "scircle2",
+    "ellipse1",
     "ray_intersection",
     "line_of_sight",
     "horizon",

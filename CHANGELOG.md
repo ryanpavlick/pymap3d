@@ -51,8 +51,8 @@ Check these before upgrading from 3.2.0.
   the horizon of an observer, `horizon()`; and the lowest point of a line, `tangent_point()`.
 * Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
   `lvlh2ecef_matrix()`.
-* Points along a geodesic from a heading, and around a small circle, like Matlab: `track1()`,
-  `scircle1()`.
+* Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:
+  `track1()`, `scircle1()`, `scircle2()`, `ellipse1()`.
 * Area of a cell of a latitude/longitude grid, like Matlab: `areaquad()`.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
 * `delta_ut1`, `xp` and `yp` Earth orientation parameters for the pure-Python ECI functions.

@@ -149,6 +149,24 @@ lat, lon, _ = pm.ecef2geodetic(*ground)
 point of the surface, and `tangent_point` the lowest point of a line. Terrain and refraction are
 neglected.
 
+### Uncertainty on a map
+
+The ellipse that contains a position with 95% probability, from its covariance in ENU:
+
+```python
+import numpy as np
+import pymap3d as pm
+
+cov = np.array(pm.aer2enu_covariance(az=30, el=20, srange=50e3, sigma_az=0.2, sigma_el=0.2, sigma_range=20))
+lat, lon, _ = pm.aer2geodetic(30, 20, 50e3, 42, -82, 200)
+
+variance, axes = np.linalg.eigh(cov[:2, :2])  # east and north, smallest first
+semiminor, semimajor = 2.4477 * np.sqrt(variance)
+azimuth = np.degrees(np.arctan2(axes[0, 1], axes[1, 1]))
+
+lats, lons = pm.ellipse1(lat, lon, semimajor, semiminor, azimuth)
+```
+
 ## PyMap3D functions
 
 Functions include the
@@ -191,7 +209,7 @@ azel2radec radec2azel
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point
 ecef2lvlh_matrix lvlh2ecef_matrix
 areaquad
-track1 track2 scircle1 departure meanm
+track1 track2 scircle1 scircle2 ellipse1 departure meanm
 rcurve rsphere
 geod2geoc geoc2geod
 geodetic2spherical spherical2geodetic
