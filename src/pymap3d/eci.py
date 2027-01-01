@@ -17,6 +17,7 @@ from .earth_orientation import (
     eci_to_ecef_matrix,
     eci_to_ecef_matrix_rate,
     matvec3,
+    polar_motion_matrix,
     teme_to_ecef_matrix,
     teme_to_ecef_matrix_rate,
     transpose3,
@@ -27,9 +28,13 @@ from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
     "eci2ecef",
+    "eci2ecef_matrix",
+    "ecef2eci_matrix",
     "ecef2eci",
     "eci2ecef_state",
     "ecef2eci_state",
+    "eci2ecef_accel",
+    "ecef2eci_accel",
     "teme2ecef",
     "ecef2teme",
     "teme2ecef_state",
@@ -243,6 +248,110 @@ def ecef2eci_numpy(
     utc, x, y, z = _match_utc(t, x, y, z)
     rotation = transpose3(eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp))
     return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
+
+
+def eci2ecef_matrix(
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Rotation matrix that maps ECI vectors into ECEF
+
+    It gives the same position as ``eci2ecef()``. It is also for directions, attitudes, and the
+    covariance of a position, with ``rotate_covariance()``. It isn't enough for velocity relative to
+    the rotating Earth: use ``eci2ecef_state()``.
+
+    Parameters
+    ----------
+    time : datetime.datetime, or a list or array of these
+        time (UTC)
+    force_non_astropy : bool
+        if True, use the internal implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC in seconds for the pure-Python path. Defaults to ``0.0``.
+    xp : float, optional
+        Polar motion x coordinate in arcseconds for the pure-Python path.
+    yp : float, optional
+        Polar motion y coordinate in arcseconds for the pure-Python path.
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if there is more than one time.
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        times = times2array(time)
+        # each unit vector at all times
+        extra = (1,) * (0 if times is None else times.ndim)
+        x, y, z = numpy.eye(3).reshape(3, 3, *extra)
+        rows = eci2ecef_astropy(x, y, z, time)
+        return tuple(unwrap_scalar(*(row[j] for j in range(3))) for row in rows)
+
+    # NaN for missing times
+    utc, one = _match_utc(time, 1.0)
+    rotation = eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return tuple(unwrap_scalar(*(one * v for v in row)) for row in rotation)
+
+
+def ecef2eci_matrix(
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Rotation matrix that maps ECEF vectors into ECI
+
+    The inverse of ``eci2ecef_matrix()``, which has more details.
+
+    Parameters
+    ----------
+    time : datetime.datetime, or a list or array of these
+        time (UTC)
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1 : float, optional
+        UT1-UTC [seconds], for the pure-Python model
+    xp : float, optional
+        polar motion x [arcseconds], for the pure-Python model
+    yp : float, optional
+        polar motion y [arcseconds], for the pure-Python model
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if there is more than one time.
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
+    """
+
+    return transpose3(
+        eci2ecef_matrix(time, force_non_astropy, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    )
 
 
 def eci2ecef_state(
@@ -553,6 +662,160 @@ def ecef2eci_state_numpy(
             vz,
             inverse=True,
         )
+
+
+def eci2ecef_accel(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    ax,
+    ay,
+    az,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform ECI position, velocity and acceleration to ECEF.
+
+    Acceleration relative to the rotating Earth includes the Coriolis and centrifugal terms, so it
+    depends on position and velocity too.
+
+    Parameters
+    ----------
+    x, y, z : array-like float
+        ECI position [meters]
+    vx, vy, vz : array-like float
+        ECI velocity [meters/second]
+    ax, ay, az : array-like float
+        ECI acceleration [meters/second^2]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1, xp, yp : float, optional
+        Earth orientation parameters for the pure-Python model, as in ``eci2ecef()``
+
+    Results
+    -------
+    x, y, z, vx, vy, vz, ax, ay, az : array-like float
+        ECEF position, velocity and acceleration
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
+    """
+
+    x, y, z, vx, vy, vz, ax, ay, az = match_shapes(
+        *sequence2array(x, y, z, vx, vy, vz, ax, ay, az)
+    )
+    options = {"delta_ut1": delta_ut1, "xp": xp, "yp": yp}
+
+    state = eci2ecef_state(x, y, z, vx, vy, vz, time, force_non_astropy, **options)
+    rotated = eci2ecef(ax, ay, az, time, force_non_astropy, **options)
+    rotating = _rotation_acceleration(state, xp, yp)
+
+    return *state, *(a - b for a, b in zip(rotated, rotating))
+
+
+def ecef2eci_accel(
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    ax,
+    ay,
+    az,
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Transform ECEF position, velocity and acceleration to ECI.
+
+    ECEF velocity and acceleration are relative to the rotating Earth. Those of a point on the
+    ground
+    are zero.
+
+    Parameters
+    ----------
+    x, y, z : array-like float
+        ECEF position [meters]
+    vx, vy, vz : array-like float
+        ECEF velocity [meters/second]
+    ax, ay, az : array-like float
+        ECEF acceleration [meters/second^2]
+    time : datetime.datetime, or a list or array of these
+        one UTC time for all points, or one time per point
+    force_non_astropy : bool, optional
+        use the pure-Python model even if Astropy is installed
+    delta_ut1, xp, yp : float, optional
+        Earth orientation parameters for the pure-Python model, as in ``ecef2eci()``
+
+    Results
+    -------
+    x, y, z, vx, vy, vz, ax, ay, az : array-like float
+        ECI position, velocity and acceleration
+
+    References
+    ----------
+    * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
+      Press.
+    * Seidelmann, P. K. (1982). 1980 IAU theory of nutation: the final report of the IAU Working
+      Group on Nutation. Celestial Mechanics 27, 79-106. https://doi.org/10.1007/BF01228952
+    * Petit, G., and Luzum, B., eds. (2010). IERS Conventions (2010). IERS Technical Note 36.
+      https://iers-conventions.obspm.fr
+    """
+
+    x, y, z, vx, vy, vz, ax, ay, az = (
+        1.0 * v for v in match_shapes(*sequence2array(x, y, z, vx, vy, vz, ax, ay, az))
+    )
+    options = {"delta_ut1": delta_ut1, "xp": xp, "yp": yp}
+
+    state = ecef2eci_state(x, y, z, vx, vy, vz, time, force_non_astropy, **options)
+    rotating = _rotation_acceleration((x, y, z, vx, vy, vz), xp, yp)
+    total = (ax + rotating[0], ay + rotating[1], az + rotating[2])
+
+    return *state, *ecef2eci(*total, time, force_non_astropy, **options)
+
+
+def _rotation_acceleration(state: tuple, xp: float, yp: float) -> tuple:
+    """
+    2 w x v + w x (w x r), for ECEF position and velocity, and the Earth's rotation vector w
+
+    With Astropy, xp and yp are zero here although Astropy uses the actual ones. The effect on
+    acceleration is about 2e-6 m/s^2 in low Earth orbit.
+    """
+
+    w = tuple(row[2] * _EARTH_ROTATION_RATE for row in polar_motion_matrix(xp, yp))
+    coriolis = _cross(w, state[3:])
+    centripetal = _cross(w, _cross(w, state[:3]))
+
+    return tuple(2 * a + b for a, b in zip(coriolis, centripetal))
+
+
+def _cross(a, b) -> tuple:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
 
 
 def teme2ecef(

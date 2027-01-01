@@ -291,6 +291,10 @@ from .eci import (
     ecef2teme,
     teme2ecef_state,
     ecef2teme_state,
+    eci2ecef_matrix,
+    ecef2eci_matrix,
+    eci2ecef_accel,
+    ecef2eci_accel,
 )
 
 __all__ += [
@@ -304,4 +308,8 @@ __all__ += [
     "ecef2teme",
     "teme2ecef_state",
     "ecef2teme_state",
+    "eci2ecef_matrix",
+    "ecef2eci_matrix",
+    "eci2ecef_accel",
+    "ecef2eci_accel",
 ]
