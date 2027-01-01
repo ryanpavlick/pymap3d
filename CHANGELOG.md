@@ -89,6 +89,7 @@ Check these before upgrading from 3.2.0.
 ### Fixed
 
 * `geodetic2conformal()`: an array with a latitude of 90 degrees gave a single 90 instead of an array.
+  Errors of up to a millimeter near the poles.
 * `lookAtSpheroid()`: an observer at zero altitude gave NaN for about half of the directions toward the
   ground, from rounding.
 * `eci2aer()`: accepts the ellipsoid, `ell`, like `aer2eci()`.

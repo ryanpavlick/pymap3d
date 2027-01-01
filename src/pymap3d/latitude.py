@@ -12,7 +12,6 @@ from .utils import lists2array
 from .mathfun import (
     asinh,
     atan,
-    atan2,
     atanh,
     cos,
     degrees,
@@ -371,6 +370,8 @@ def geodetic2conformal(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
     ----------
     * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
       Professional Paper 1395, eq. 3-1. https://doi.org/10.3133/pp1395
+    * Karney, C. F. F. (2011). Transverse Mercator with an accuracy of a few nanometers. Journal of
+      Geodesy 85, 475-485. https://doi.org/10.1007/s00190-011-0445-3
     """
 
     ell = resolve_ellipsoid(ell)
@@ -379,14 +380,12 @@ def geodetic2conformal(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, de
     if deg:
         geodetic_lat = radians(geodetic_lat)
 
+    # Karney (2011), eqs. 7 to 9: unlike 1 - sin(geodetic_lat), this is accurate close to the poles
     e = ell.eccentricity
-    f1 = 1 - e * sin(geodetic_lat)
-    f2 = 1 + e * sin(geodetic_lat)
-    f3 = 1 - sin(geodetic_lat)
-    f4 = 1 + sin(geodetic_lat)
-
-    # atan2 instead of dividing, which would be by zero at +90
-    conformal_lat = 2 * atan2(sqrt(f4 * f1**e), sqrt(f3 * f2**e)) - pi / 2
+    t = _tan(geodetic_lat)
+    secant = hypot(1, t)
+    sigma = _sinh(e * atanh(e * t / secant))
+    conformal_lat = atan(t * hypot(1, sigma) - sigma * secant)
 
     return degrees(conformal_lat) if deg else conformal_lat
 
