@@ -139,3 +139,22 @@ def test_ellipse_arrays():
         assert out[..., i] == approx(np.array(one))
 
     assert pm.scircle2(lat, 0, 0, 0, npts=6)[0].shape == (6, 3)
+
+
+def test_ellipse_from_covariance():
+    """The ellipse from a covariance is where 95% of positions are inside"""
+    np = pytest.importorskip("numpy")
+
+    cov = np.array(pm.aer2enu_covariance(30, 20, 50e3, 0.2, 0.2, 20))[:2, :2]
+    variance, axes = np.linalg.eigh(cov)
+    semiminor, semimajor = 2.4477 * np.sqrt(variance)
+    azim = np.degrees(np.arctan2(axes[0, 1], axes[1, 1]))
+    east, north, _ = pm.geodetic2enu(
+        *pm.ellipse1(42, -82, semimajor, semiminor, azim), 0, 42, -82, 0
+    )
+
+    # constant Mahalanobis distance
+    edge = np.stack((east, north))
+    assert np.sum(edge * np.linalg.solve(cov, edge), axis=0) == approx(
+        np.full(100, 2.4477**2), rel=1e-5
+    )

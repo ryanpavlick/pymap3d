@@ -182,6 +182,7 @@ from .quaternion import (
     quaternion_rotate,
     ypr2quaternion,
 )
+from .covariance import aer2enu_covariance, dop, rotate_covariance
 
 __all__ = [
     "aer2ecef",
@@ -339,6 +340,9 @@ __all__ = [
     "quaternion_normalize",
     "quaternion_rotate",
     "ypr2quaternion",
+    "aer2enu_covariance",
+    "dop",
+    "rotate_covariance",
 ]
 
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import nan, radians
 
 import pymap3d as pm
@@ -95,3 +95,30 @@ def test_eci_matrix_earth_orientation():
     matrix = pm.eci2ecef_matrix(TIME, True, **eop)
     assert _matvec3(matrix, eci) == approx(pm.eci2ecef(*eci, TIME, True, **eop), abs=1e-6)
     assert flat(matrix) != flat(pm.eci2ecef_matrix(TIME, True))
+
+
+@pytest.mark.parametrize("force", [True, False])
+def test_eci_matrix_times(force):
+    np = pytest.importorskip("numpy")
+    if not force:
+        pytest.importorskip("astropy")
+
+    times = [TIME + timedelta(hours=i) for i in range(6)]
+    out = np.array(pm.eci2ecef_matrix(times, force))
+    assert out.shape == (3, 3, 6)
+    for i, t in enumerate(times):
+        assert out[:, :, i] == approx(np.array(pm.eci2ecef_matrix(t, force)), abs=1e-13)
+
+    grid = np.array(times, dtype="datetime64[us]").reshape(2, 3)
+    grid[1, 1] = "NaT"
+    out2 = np.array(pm.eci2ecef_matrix(grid, force))
+    assert out2.shape == (3, 3, 2, 3)
+    assert np.isnan(out2[:, :, 1, 1]).all()
+    assert np.array_equal(out2[:, :, 1, 2], out[:, :, 5])
+
+    # for each time, a position covariance
+    cov = pm.rotate_covariance(np.diag([1.0, 4.0, 9.0]), pm.eci2ecef_matrix(times, force))
+    assert cov.shape == (6, 3, 3)
+    assert np.trace(cov, axis1=1, axis2=2) == approx(np.full(6, 14.0))
+
+    assert np.array(pm.eci2ecef_matrix([], force)).shape == (3, 3, 0)
