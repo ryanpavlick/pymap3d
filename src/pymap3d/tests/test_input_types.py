@@ -21,6 +21,7 @@ FUNCS = [
     (pm.ecef2geodetic, (7e6, 1e6, 1e6)),
     (vincenty.vdist, (0.1, 0.2, 0.3, 0.4)),
     (vincenty.vreckon, (0.1, 0.2, 3e3, 0.4)),
+    (pymap3d.los.lookAtSpheroid, (0.1, 0.2, 3e5, 0.4, 0.5)),
     (pymap3d.rsphere.euler, (0.1, 0.2, 0.3, 0.4)),
 ]
 

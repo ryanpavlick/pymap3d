@@ -78,6 +78,7 @@ from .ecef import (
     geodetic2ecef,
     geodetic2eci,
     uvw2enu,
+    ground_track_velocity,
 )
 from .ellipsoid import Ellipsoid
 from .enu import (
@@ -160,6 +161,8 @@ from .nvector import (
 
 from .rcurve import parallel, meridian, transverse, geocentric_radius, directional
 from .area import areaquad
+from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
+from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
 
 __all__ = [
     "aer2ecef",
@@ -282,6 +285,16 @@ __all__ = [
     "areaquad",
     "ned2ecefv",
     "directional",
+    "ground_track_velocity",
+    "horizon",
+    "line_of_sight",
+    "ray_intersection",
+    "reflection_point",
+    "tangent_point",
+    "ecef2lvlh_matrix",
+    "ecef2vnb_matrix",
+    "lvlh2ecef_matrix",
+    "vnb2ecef_matrix",
 ]
 
 

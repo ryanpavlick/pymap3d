@@ -17,12 +17,14 @@ from ._typing import FloatArray, FloatLike, NDArray, TimesLike
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
+from .rcurve import meridian, transverse
 from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
     "geodetic2ecef",
     "ecef2geodetic",
     "ecef2enuv",
+    "ground_track_velocity",
     "ecef2enu",
     "enu2uvw",
     "uvw2enu",
@@ -329,6 +331,81 @@ def ecef2enuv(
     vNorth = -sin(lat0) * t + cos(lat0) * w
 
     return uEast, vNorth, wUp
+
+
+def ground_track_velocity(
+    x: FloatLike,
+    y: FloatLike,
+    z: FloatLike,
+    vx: FloatLike,
+    vy: FloatLike,
+    vz: FloatLike,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    Velocity over the ellipsoid of the point directly below a satellite or aircraft
+
+    This is slower than the horizontal velocity of the vehicle itself, from ``ecef2enuv()``, by 0.2%
+    at 12 km altitude and 10% at 700 km. In aviation, "ground speed" usually means the latter,
+    without
+    scaling to the surface.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
+    vx : array-like float
+        velocity, x ECEF component [meters/second]. It is relative to the rotating Earth, as from
+        ``eci2ecef_state()`` or ``teme2ecef_state()``, not an inertial velocity turned to ECEF axes.
+    vy : array-like float
+        velocity, y ECEF component [meters/second]
+    vz : array-like float
+        velocity, z ECEF component [meters/second]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees output  (False: radians out)
+
+    Results
+    -------
+    speed : array-like float
+        speed of the point on the ellipsoid [meters/second]
+    course : array-like float
+        direction in which it moves, clockwise from north, from 0 to 360 degrees. Zero if it isn't
+        moving.
+    climb : array-like float
+        rate of change of geodetic altitude [meters/second]
+
+    The east and north velocities are multiplied by R / (R + altitude), where R is the radius of
+    curvature
+    in that direction.
+
+    References
+    ----------
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eqs. 4-18 and 4-20, for the radii of curvature.
+      https://doi.org/10.3133/pp1395
+    """
+
+    ell = resolve_ellipsoid(ell)
+    x, y, z, vx, vy, vz = (1.0 * v for v in match_shapes(*sequence2array(x, y, z, vx, vy, vz)))
+
+    lat, lon, alt = ecef2geodetic(x, y, z, ell=ell, deg=False)
+    east, north, climb = ecef2enuv(vx, vy, vz, lat, lon, deg=False)
+
+    # the distance from the center of curvature is different for each direction
+    east = east / (1 + alt / transverse(lat, ell, deg=False))
+    north = north / (1 + alt / meridian(lat, ell, deg=False))
+
+    # twice, since a tiny negative angle is rounded to a whole turn
+    course = atan2(east, north) % (2 * pi) % (2 * pi)
+
+    return unwrap_scalar(hypot(east, north), degrees(course) if deg else course, climb)
 
 
 def ecef2enu(

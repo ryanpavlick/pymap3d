@@ -25,6 +25,14 @@ def _matvec3(matrix, vector):
     return tuple(sum(matrix[i][j] * vector[j] for j in range(3)) for i in range(3))
 
 
+def _cross(a, b) -> tuple:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
 def _rotation_x(angle):
     """Active rotation matrix about x."""
 

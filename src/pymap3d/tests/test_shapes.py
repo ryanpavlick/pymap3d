@@ -21,6 +21,7 @@ FUNCS = {
     "ecef2geodetic": (pm.ecef2geodetic, xyz),
     "enu2geodetic": (lambda a, b, c: pm.enu2geodetic(a, b, c, *obs), (1e3, 2e3, 3e3)),
     "aer2geodetic": (lambda a, b, c: pm.aer2geodetic(a, b, c, *obs), (1.0, 2.0, 3e3)),
+    "lookAtSpheroid": (pymap3d.los.lookAtSpheroid, (1.0, 2.0, 3e5, 4.0, 5.0)),
     "vdist": (pymap3d.vincenty.vdist, (1.0, 2.0, 3.0, 4.0)),
     "vreckon": (pymap3d.vincenty.vreckon, (1.0, 2.0, 3e3, 4.0)),
     "loxodrome_inverse": (pymap3d.lox.loxodrome_inverse, (1.0, 2.0, 3.0, 4.0)),

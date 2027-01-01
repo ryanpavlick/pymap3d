@@ -196,6 +196,53 @@ def test_enu2aer_keeps_type():
     assert isinstance(pm.geodetic2conformal(e), pd.Series)
 
 
+def test_line_of_sight_missing():
+    point, missing = (7e6, 0, 0), (float("nan"),) * 3
+
+    assert pm.line_of_sight(*point, *missing) is False
+    assert pm.line_of_sight(*missing, *point) is False
+
+
+@pytest.mark.parametrize("name", ["wgs84", "mars", "saturn"])
+@pytest.mark.parametrize("alt", [-400, -50, 10, 5e5, 2e6])
+def test_ray_from_surface_at_altitude(name, alt):
+    ell = pm.Ellipsoid.from_name(name)
+
+    for lat in range(-90, 91, 10):
+        x = pm.geodetic2ecef(lat, 20, alt, ell)
+        for tilt in (0, 40, 80):
+            e, n, u = pm.aer2enu(30, tilt - 90, 1)
+            down = pm.enu2uvw(e, n, u, lat, 20)
+            assert pm.ray_intersection(*x, *down, alt, ell)[3] == approx(0, abs=1e-5)
+            # from just below, the ray comes out on the other side
+            below = pm.geodetic2ecef(lat, 20, alt - 1, ell)
+            end = pm.ray_intersection(*below, *down, alt, ell)
+            assert end[3] > 1e5
+            assert pm.ecef2geodetic(*end[:3], ell)[2] == approx(alt, abs=1e-3)
+        up = pm.enu2uvw(0, 0, 1, lat, 20)
+        assert isnan(pm.ray_intersection(*x, *up, alt, ell)[3])
+
+
+@pytest.mark.parametrize("name", ["wgs84", "saturn", "moon"])
+def test_tangent_point_near_center(name):
+    """the lowest of points along the line"""
+
+    ell = pm.Ellipsoid.from_name(name)
+    a = ell.semimajor_axis
+
+    for lat in (5, 20, 50, 90):
+        x = pm.geodetic2ecef(lat, 0, 0.1 * a, ell)
+        for tilt in (0, 0.01, 0.3, 3, 14, 40):
+            e, n, u = pm.aer2enu(70, tilt - 90, 1)
+            d = pm.enu2uvw(e, n, u, lat, 0)
+            *point, distance = pm.tangent_point(*x, *d, ell)
+            lowest = pm.ecef2geodetic(*point, ell)[2]
+            for k in range(-50, 51):
+                s = distance + 0.002 * k * a
+                p = [i + s * j for i, j in zip(x, d)]
+                assert lowest <= pm.ecef2geodetic(*p, ell)[2] + 1e-9 * a
+
+
 def test_eci2aer_ellipsoid():
     ell = pm.Ellipsoid.from_name("jupiter")
     aer = (30, 40, 1e7)
