@@ -2,6 +2,7 @@ from math import isnan, nan, radians, sqrt
 
 import pymap3d as pm
 import pytest
+from pymap3d import ecef
 from pytest import approx
 
 lla0 = (42, -82, 200)
@@ -284,3 +285,22 @@ def test_ecef2geodetic_integer(dtype):
         assert value == approx([expected, expected])
 
     assert pm.ecef2geodetic(*(np.dtype(dtype).type(v) for v in xyz)) == approx(ref)
+
+
+@pytest.mark.parametrize("dtype", [None, "float32", "float64"])
+@pytest.mark.parametrize("xyz, lla", [((6378.137, 0, 0), (0, 0)), ((0, 6378.137, 0), (0, 90))])
+def test_ecef2geodetic_deep_rounding(monkeypatch, xyz, lla, dtype):
+    """A hypot() that rounds down, as on 32-bit ARM, gave NaN near the center of the Earth"""
+    np = pytest.importorskip("numpy")
+    original = ecef.hypot
+
+    def hypot(a, b):
+        value = np.asarray(original(a, b))
+        return np.nextafter(value, np.zeros_like(value))[()]
+
+    monkeypatch.setattr(ecef, "hypot", hypot)
+    if dtype:
+        xyz = np.array([xyz], dtype=dtype).T
+    lat, lon, alt = pm.ecef2geodetic(*xyz)
+    assert (float(np.squeeze(lat)), float(np.squeeze(lon))) == approx(lla)
+    assert float(np.squeeze(alt)) == approx(-6371758.863)

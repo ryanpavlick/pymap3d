@@ -70,6 +70,9 @@ except ImportError:
         step = (stop - start) / (num - 1)
         return [start + i * step for i in range(num)]
 
+    def cbrt(x: float) -> float:  # type: ignore
+        return copysign(abs(x) ** (1 / 3), x)
+
     def power(x, y):  # type: ignore
         return pow(x, y)
 

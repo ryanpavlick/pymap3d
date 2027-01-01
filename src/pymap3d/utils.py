@@ -4,11 +4,60 @@ all assume radians"""
 
 from __future__ import annotations
 
+from typing import Any, Callable, TypeVar
+
 from ._typing import FloatLike
+
+try:
+    from numpy import asarray, broadcast_arrays
+except ImportError:
+    pass
 
 from .mathfun import atan2, cos, hypot, sin
 
 __all__ = ["cart2pol", "pol2cart", "cart2sph", "sph2cart"]
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def sequence2array(*values) -> tuple:
+    """
+    Convert lists, tuples, pandas and xarray objects to NumPy arrays.
+    Other values are unchanged, and nothing is converted if NumPy isn't available.
+    """
+
+    try:
+        return tuple(
+            asarray(v) if isinstance(v, (list, tuple)) or hasattr(v, "to_numpy") else v
+            for v in values
+        )
+    except NameError:
+        return values
+
+
+def lists2array(*values) -> tuple:
+    """Convert lists and tuples to NumPy arrays. Others, such as pandas, are unchanged."""
+
+    try:
+        return tuple(asarray(v) if isinstance(v, (list, tuple)) else v for v in values)
+    except NameError:
+        return values
+
+
+def match_shapes(*values) -> tuple:
+    """Expand scalars to the shape of the arrays they are used with"""
+
+    if len({getattr(v, "shape", ()) for v in values}) == 1:
+        return values
+
+    return tuple(broadcast_arrays(*values))
+
+
+def unwrap_scalar(*values) -> tuple:
+    """Convert 0-D arrays to scalars, keeping the shape of all other arrays"""
+
+    return tuple(v[()] if hasattr(v, "shape") else v for v in values)
 
 
 def cart2pol(x: FloatLike, y: FloatLike) -> tuple:

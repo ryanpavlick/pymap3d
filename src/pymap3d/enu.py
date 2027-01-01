@@ -15,6 +15,7 @@ from .ecef import ecef2geodetic, enu2ecef, geodetic2ecef, uvw2enu
 from .ellipsoid import Ellipsoid
 from .frames import _ecef2enu_rotation, _enu2ecef_rotation
 from .mathfun import atan2, cos, degrees, hypot, radians, sin
+from .utils import lists2array
 
 __all__ = [
     "enu2aer",
@@ -54,11 +55,14 @@ def enu2aer(e: FloatLike, n: FloatLike, u: FloatLike, deg: bool = True) -> tuple
         slant range [meters]
     """
 
+    e, n, u = lists2array(e, n, u)
+
     # 1 millimeter precision for singularity stability
 
     def _zero_trim(value):
-        if np is not None and isinstance(value, np.ndarray):
-            return np.where(abs(value) < 1e-3, 0, value)
+        if getattr(value, "shape", ()):
+            # keeps masked, pandas and xarray values as they are. Adding zero avoids -0.0.
+            return value * (abs(value) >= 1e-3) + 0.0
         value = float(value)
         return 0.0 if abs(value) < 1e-3 else value
 
@@ -87,7 +91,7 @@ def aer2enu(az: FloatLike, el: FloatLike, srange: FloatLike, deg: bool = True) -
     el : array-like float
         elevation angle above horizon, neglecting aberrations (degrees)
     srange : array-like float
-        slant range [meters]. expected to be non-negative.
+        slant range [meters]. ValueError is raised if negative.
     deg : bool, optional
         degrees input/output  (False: radians in/out)
 
@@ -104,6 +108,13 @@ def aer2enu(az: FloatLike, el: FloatLike, srange: FloatLike, deg: bool = True) -
     if deg:
         el = radians(el)
         az = radians(az)
+
+    if np is not None:
+        negative = (np.asarray(srange) < 0).any()
+    else:
+        negative = srange < 0
+    if negative:
+        raise ValueError("Slant range  [0, Infinity)")
 
     r = srange * cos(el)
 

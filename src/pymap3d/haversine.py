@@ -1,16 +1,10 @@
 """
-Compute angular separation in the sky using haversine
-
-Note:
-decimal points on constants made 0 difference in `%timeit` execution time
-
-The Meeus algorithm is about 9.5% faster than Astropy/Vicenty on my PC,
-and gives virtually identical result
-within double precision arithmetic limitations
+Angle between two directions, or between two points on a sphere
 """
 
 from ._astropy import have_astropy
 from ._typing import FloatLike
+from .utils import lists2array
 from .mathfun import asin, cos, degrees, multiply, radians, sin, sqrt
 
 __all__ = ["anglesep", "anglesep_meeus", "haversine"]
@@ -20,6 +14,8 @@ def anglesep_meeus(
     lon0: FloatLike, lat0: FloatLike, lon1: FloatLike, lat1: FloatLike, deg: bool = True
 ):
     """
+    Angular separation from the haversine formula
+
     Parameters
     ----------
 
@@ -38,20 +34,19 @@ def anglesep_meeus(
     -------
 
     sep_rad : float
-        angular separation
+        angular separation, in degrees or radians as for the input
 
 
-    Meeus p. 109
+    This is accurate all the way to exactly zero. Arrays must be the same size, or one of them a scalar.
 
-    from "Astronomical Algorithms" by Jean Meeus Ch. 16 p. 111 (16.5)
-    gives angular distance in degrees between two rightAscension,Declination
-    points in the sky.  Neglecting atmospheric effects, of course.
-
-    Meeus haversine method is stable all the way to exactly 0 deg.
-
-    either the arrays must be the same size, or one of them must be a scalar
+    References
+    ----------
+    * Meeus, J. (1991). Astronomical Algorithms. Willmann-Bell, chapter 16, eq. 16.5.
+    * Snyder, J. P. (1987). Map Projections: A Working Manual. U.S. Geological Survey
+      Professional Paper 1395, eq. 5-3a. https://doi.org/10.3133/pp1395
     """
 
+    lon0, lat0, lon1, lat1 = lists2array(lon0, lat0, lon1, lat1)
     if deg:
         lon0 = radians(lon0)
         lat0 = radians(lat0)
@@ -74,6 +69,8 @@ def anglesep(
     force_non_astropy: bool = False,
 ):
     """
+    Angular separation, from Astropy if it is installed
+
     Parameters
     ----------
 
@@ -94,12 +91,13 @@ def anglesep(
     -------
 
     sep_rad : float
-        angular separation
+        angular separation, in degrees or radians as for the input
 
-    For reference, this is from astropy astropy/coordinates/angle_utilities.py
-    Angular separation between two points on a sphere.
+    Astropy uses Vincenty's formula for a sphere, and otherwise this is ``anglesep_meeus()``. They agree,
+    except that rounding errors of the latter grow for nearly opposite directions.
     """
 
+    lon0, lat0, lon1, lat1 = lists2array(lon0, lat0, lon1, lat1)
     if deg:
         lon0 = radians(lon0)
         lat0 = radians(lat0)

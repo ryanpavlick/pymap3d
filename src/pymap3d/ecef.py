@@ -5,19 +5,20 @@ as well as related ENU (east, north, up) and ECI (earth-centered inertial) frame
 from __future__ import annotations
 
 import warnings
+from datetime import datetime
 
 try:
     from numpy import empty_like, finfo, where
 except ImportError:
     pass
 
-from datetime import datetime
 from math import pi
 
 from ._typing import FloatArray, FloatLike, NDArray
 from .eci import ecef2eci, eci2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import atan, atan2, cos, degrees, hypot, isclose, radians, sin, sqrt, tan
+from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
     "geodetic2ecef",
@@ -120,12 +121,20 @@ def ecef2geodetic(
     alt : array-like float
           point altitude above geodetic ellipsoid (meters)
 
-    based on:
-    You, Rey-Jer. (2000). Transformation of Cartesian to Geodetic Coordinates without Iterations.
-    Journal of Surveying Engineering. doi: 10.1061/(ASCE)0733-9453
+    You's formula is followed by a step of Newton's method, which removes an error in latitude that
+    grows
+    with altitude, and two more steps deep inside the Earth.
+
+    References
+    ----------
+    * You, R.-J. (2000). Transformation of Cartesian to geodetic coordinates without iterations.
+      Journal of Surveying Engineering 126(1), 1-7.
+      https://doi.org/10.1061/%28ASCE%290733-9453%282000%29126:1%281%29
     """
 
     ell = resolve_ellipsoid(ell)
+
+    x, y, z = match_shapes(*sequence2array(x, y, z))
 
     # integer arrays would overflow when squared. Multiplying keeps float32 as float32.
     x = 1.0 * x
@@ -137,7 +146,9 @@ def ecef2geodetic(
     E = sqrt(ell.semimajor_axis**2 - ell.semiminor_axis**2)
 
     # eqn. 4a
-    u = sqrt(0.5 * (r**2 - E**2) + 0.5 * hypot(r**2 - E**2, 2 * E * z))
+    u2 = 0.5 * (r**2 - E**2) + 0.5 * hypot(r**2 - E**2, 2 * E * z)
+    # can't be negative, but on some platforms rounding makes it so near the center of the Earth
+    u = sqrt(0.5 * (u2 + abs(u2)))
 
     hxy = hypot(x, y)
 
@@ -212,6 +223,11 @@ def ecef2geodetic(
         )
         # eqn. 13 alone leaves a latitude error that grows with altitude
         Beta[~ibad] -= _newton_step(Beta[~ibad], hxy[~ibad], z[~ibad])
+        deep = ~ibad & (r < ell.semiminor_axis / 2)
+        if deep.any():
+            # the first guess is less accurate far below the surface
+            for _ in range(2):
+                Beta[deep] -= _newton_step(Beta[deep], hxy[deep], z[deep])
         iz = ibad & isclose(z, 0)
         i1 = ibad & ~iz & (z > 0)
         i2 = ibad & ~iz & ~i1
@@ -222,9 +238,7 @@ def ecef2geodetic(
 
         lat, alt = _lat_alt_numpy(x, y, z, Beta)
 
-        lat = lat.squeeze()[()]
-
-        return lat, alt
+        return unwrap_scalar(lat, alt)
 
     def _beta_scalar(x: float, y: float, z: float) -> tuple:
         """using scalar math"""
@@ -238,6 +252,9 @@ def ecef2geodetic(
                     * sin(Beta)
                 ) / (ell.semimajor_axis * huE * 1 / cos(Beta) - E**2 * cos(Beta))
                 Beta -= _newton_step(Beta, hxy, z)
+                if r < ell.semiminor_axis / 2:
+                    for _ in range(2):
+                        Beta -= _newton_step(Beta, hxy, z)
         except (ArithmeticError, RuntimeWarning):
             if isclose(z, 0):
                 Beta = 0

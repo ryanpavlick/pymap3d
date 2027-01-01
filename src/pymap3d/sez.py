@@ -6,6 +6,7 @@ from .ecef import ecef2enu, ecef2enuv, enu2ecef
 from .ellipsoid import Ellipsoid
 from .enu import aer2enu, enu2aer, enu2ecefv, geodetic2enu, enu2geodetic
 from .frames import _ecef2sez_rotation, _sez2ecef_rotation
+from .utils import lists2array
 
 __all__ = [
     "aer2sez",
@@ -32,8 +33,30 @@ def aer2sez(az, elev, slantRange, deg: bool = True) -> tuple:
 
 def sez2aer(s, e, z, deg: bool = True) -> tuple:
     """
-    Convert South, East, Zenith to azimuth, elevation, range.
+    South, east, zenith to azimuth, elevation and slant range
+
+    Parameters
+    ----------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    az : array-like float
+        azimuth clockwise from north
+    el : array-like float
+        elevation above the horizontal
+    srange : array-like float
+        slant range [meters]
     """
+
+    s, e, z = lists2array(s, e, z)
 
     return enu2aer(e, -s, z, deg=deg)
 
@@ -49,8 +72,38 @@ def sez2geodetic(
     deg: bool = True,
 ) -> tuple:
     """
-    Convert South, East, Zenith to target geodetic coordinates.
+    South, east, zenith from an observer to geodetic coordinates of the target
+
+    Parameters
+    ----------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        longitude of the target
+    alt : array-like float
+        altitude of the target above the ellipsoid [meters]
     """
+
+    s, e, z = lists2array(s, e, z)
 
     return enu2geodetic(e, -s, z, lat0, lon0, h0, ell, deg=deg)
 
@@ -66,16 +119,74 @@ def sez2ecef(
     deg: bool = True,
 ) -> tuple:
     """
-    Convert South, East, Zenith to target ECEF coordinates.
+    South, east, zenith from an observer to ECEF coordinates of the target
+
+    Parameters
+    ----------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    h0 : array-like float
+        altitude of the observer above the ellipsoid [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
     """
+
+    s, e, z = lists2array(s, e, z)
 
     return enu2ecef(e, -s, z, lat0, lon0, h0, ell, deg=deg)
 
 
 def sez2ecefv(s, e, z, lat0, lon0, deg: bool = True) -> tuple:
     """
-    Convert a SEZ vector into ECEF coordinates.
+    Rotate a vector, such as a velocity, from SEZ to ECEF
+
+    Unlike ``sez2ecef()``, the position of the observer isn't added.
+
+    Parameters
+    ----------
+    s : array-like float
+        south [meters]
+    e : array-like float
+        east [meters]
+    z : array-like float
+        zenith, which is up [meters]
+    lat0 : array-like float
+        geodetic latitude of the observer
+    lon0 : array-like float
+        longitude of the observer
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    x : array-like float
+        x ECEF coordinate [meters]
+    y : array-like float
+        y ECEF coordinate [meters]
+    z : array-like float
+        z ECEF coordinate [meters]
     """
+
+    s, e, z = lists2array(s, e, z)
 
     return enu2ecefv(e, -s, z, lat0, lon0, deg=deg)
 

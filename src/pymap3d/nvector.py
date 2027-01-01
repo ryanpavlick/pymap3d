@@ -11,9 +11,10 @@ The Journal of Navigation, Volume 63, Issue 03, pp 395-417, July 2010.
 from __future__ import annotations
 
 from ._typing import FloatLike
-from .mathfun import acos, asin, atan2, cos, degrees, radians, sin, sqrt
+from .mathfun import acos, atan2, cos, degrees, radians, sin, sqrt
 from .ecef import geodetic2ecef, ecef2geodetic
 from .ellipsoid import Ellipsoid
+from .utils import lists2array
 
 
 def geodetic2nvector(lat: FloatLike, lon: FloatLike, deg: bool = True) -> tuple:
@@ -50,23 +51,35 @@ def geodetic2nvector(lat: FloatLike, lon: FloatLike, deg: bool = True) -> tuple:
 
 def nvector2geodetic(n1: FloatLike, n2: FloatLike, n3: FloatLike, deg: bool = True) -> tuple:
     """
-    Convert an n-vector back to geodetic coordinates (latitude, longitude).
+    n-vector to geodetic latitude and longitude
 
-    Parameters:
-        n1, n2, n3 : array-like float
-            Components of the n-vector in the Earth-Centered Earth-Fixed (ECEF) coordinate system.
-        ell : str or tuple, optional
-            Reference ellipsoid (default is None, which uses WGS84).
-        deg : bool, optional
-            If True (default), returns latitude and longitude in degrees. If False, in radians.
+    Parameters
+    ----------
+    n1 : array-like float
+        x ECEF component of the n-vector
+    n2 : array-like float
+        y ECEF component of the n-vector
+    n3 : array-like float
+        z ECEF component of the n-vector
+    deg : bool, optional
+        degrees output (False: radians out)
 
-    Returns:
-        lat, lon : ndarray
-            Geodetic latitude(s) and longitude(s).
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude
+    lon : array-like float
+        longitude
+
+    References
+    ----------
+    * Gade, K. (2010). A non-singular horizontal position representation. Journal of Navigation
+      63, 395-417. https://doi.org/10.1017/S0373463309990415
     """
 
     # Compute latitude and longitude from n-vector
-    lat = asin(n3)
+    (n1, n2, n3) = lists2array(n1, n2, n3)
+    lat = atan2(n3, sqrt(n1 * n1 + n2 * n2))
     lon = atan2(n2, n1)
 
     if deg:
@@ -175,7 +188,13 @@ def nvector_distance(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, radius: float | None = 
     -------
     dist : float
         Great-circle distance in meters.
+
+    References
+    ----------
+    * Gade, K. Position calculations with n-vector, example 5. https://www.navlab.net/nvector/
     """
+
+    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3 = lists2array(n1_1, n1_2, n1_3, n2_1, n2_2, n2_3)
     if radius is None:
         radius = _default_radius()
 
@@ -276,7 +295,16 @@ def nvector_cross_track_distance(
     dist : float
         Signed cross-track distance in meters. Positive means the point
         is to the left of the path (from n1 toward n2).
+
+    References
+    ----------
+    * Gade, K. Position calculations with n-vector, example 10, where the sign is the opposite.
+      https://www.navlab.net/nvector/
     """
+
+    n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, np_1, np_2, np_3 = lists2array(
+        n1_1, n1_2, n1_3, n2_1, n2_2, n2_3, np_1, np_2, np_3
+    )
     if radius is None:
         radius = _default_radius()
 
@@ -285,7 +313,11 @@ def nvector_cross_track_distance(
     cx, cy, cz = _norm3(cx, cy, cz)
 
     # Signed angular distance from the great circle
-    return radius * asin(_dot3(cx, cy, cz, np_1, np_2, np_3))
+    # unlike asin(), this is accurate for points far from the path
+    sx, sy, sz = _cross3(cx, cy, cz, np_1, np_2, np_3)
+    return radius * atan2(
+        _dot3(cx, cy, cz, np_1, np_2, np_3), sqrt(sx * sx + sy * sy + sz * sz)
+    )
 
 
 def nvector_intersection(

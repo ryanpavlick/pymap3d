@@ -175,10 +175,10 @@ def test_ellipsoid():
         [41.9476533454059, -82.00647850636021, 4545360.978213336]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("uranus")) == approx(
-        [47.09346719264999, -82.00647850636021, -18904343.65307472]
+        [47.0926140623043, -82.00647850636021, -18904343.65307472]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("neptune")) == approx(
-        [45.631377740886506, -82.00647850636021, -18193932.84576657]
+        [45.63122391474953, -82.00647850636021, -18193932.84576657]
     )
     assert pm.ecef2geodetic(*xyz0, ell=pm.Ellipsoid.from_name("pluto")) == approx(
         [41.82336630167669, -82.00647850636021, 5180878.158671274]
