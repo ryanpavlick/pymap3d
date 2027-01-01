@@ -7,7 +7,7 @@ from ._typing import FloatLike, FloatArray
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .mathfun import cos, sin, sqrt, radians
 
-__all__ = ["parallel", "meridian", "transverse", "geocentric_radius"]
+__all__ = ["parallel", "meridian", "transverse", "directional", "geocentric_radius"]
 
 
 def geocentric_radius(geodetic_lat: FloatLike, ell: Ellipsoid | None = None, deg: bool = True):
@@ -119,3 +119,43 @@ def transverse(lat: FloatLike | FloatArray, ell: Ellipsoid | None = None, deg: b
         lat = radians(lat)
 
     return ell.semimajor_axis / sqrt(1 - (ell.eccentricity * sin(lat)) ** 2)
+
+
+def directional(
+    lat: FloatLike | FloatArray,
+    azim: FloatLike | FloatArray,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+):
+    """computes the radius of curvature of the ellipsoid at a latitude, in the direction of an azimuth
+
+    This is Euler's formula. It equals meridian() for north or south,
+    and transverse() for east or west.
+
+    For one radius to represent the arc between two points, see rsphere.euler()
+
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude (degrees)
+    azim : array-like float
+        azimuth clockwise from north (degrees)
+    ell : Ellipsoid, optional
+          reference ellipsoid
+    deg : bool, optional
+          degrees input/output  (False: radians in/out)
+
+    Returns
+    -------
+    radius: array-like float
+        radius of curvature (meters)
+    """
+
+    if deg:
+        lat = radians(lat)
+        azim = radians(azim)
+
+    rho = meridian(lat, ell, deg=False)
+    nu = transverse(lat, ell, deg=False)
+
+    return rho * nu / (rho * sin(azim) ** 2 + nu * cos(azim) ** 2)

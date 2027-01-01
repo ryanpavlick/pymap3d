@@ -56,6 +56,7 @@ Check these before upgrading from 3.2.0.
   and `path_nearest()` for the distance to it.
 * Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:
   `track1()`, `scircle1()`, `scircle2()`, `ellipse1()`.
+* Radius of curvature at a latitude in the direction of an azimuth: `directional()` in `pymap3d.rcurve`.
 * Area of a cell of a latitude/longitude grid, like Matlab: `areaquad()`.
 * n-vector distance, interpolation, mean, intersection and cross-track distance.
 * `delta_ut1`, `xp` and `yp` Earth orientation parameters for the pure-Python ECI functions.

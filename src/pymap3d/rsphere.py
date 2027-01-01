@@ -97,6 +97,10 @@ def euler(
     """computes the Euler radii of curvature at the midpoint of the
      great circle arc defined by the endpoints (lat1,lon1) and (lat2,lon2)
 
+    This is one radius to represent the arc. It uses the mean of the two latitudes,
+    and the azimuth at the first point.
+    For the radius of curvature at a latitude and azimuth, see rcurve.directional()
+
     Parameters
     ----------
     lat1, lat2 : float

@@ -164,7 +164,7 @@ from .nvector import (
 
 from .paths import path_length, path_nearest, path_points
 from .tracks import ellipse1, scircle1, scircle2, track1
-from .rcurve import parallel, meridian, transverse, geocentric_radius
+from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
 
 __all__ = [
     "aer2ecef",
@@ -269,6 +269,7 @@ __all__ = [
     "parallel",
     "meridian",
     "transverse",
+    "directional",
     "geocentric_radius",
     "geodetic2isometric",
     "isometric2geodetic",

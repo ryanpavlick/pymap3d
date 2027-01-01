@@ -224,6 +224,7 @@ ecef2lvlh_matrix lvlh2ecef_matrix
 areaquad
 track1 track2 scircle1 scircle2 ellipse1 departure meanm
 rcurve rsphere
+parallel meridian transverse directional geocentric_radius
 geod2geoc geoc2geod
 geodetic2spherical spherical2geodetic
 
