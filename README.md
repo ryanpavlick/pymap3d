@@ -201,6 +201,7 @@ ecef2aer  ecef2enu  ecef2enuv  ecef2geodetic  ecef2ned  ecef2nedv
          ecef2body ecef2bodyv
          ecef2nwu  ecef2nwuv  ecef2sez  ecef2sezv
 ecef2eci  eci2ecef ecef2eci_state eci2ecef_state ecef2eci_accel eci2ecef_accel
+         eci2ecef_matrix ecef2eci_matrix
          eci2aer aer2eci geodetic2eci eci2geodetic
 teme2ecef ecef2teme teme2ecef_state ecef2teme_state
 enu2aer  enu2ecef   enu2geodetic
@@ -217,7 +218,7 @@ nwu2aer  nwu2ecef   nwu2geodetic
          ecef2nwu_matrix  nwu2ecef_matrix
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
-quaternion2ypr ypr2quaternion
+quaternion2ypr ypr2quaternion matrix2ypr
 rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix

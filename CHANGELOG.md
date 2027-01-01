@@ -39,6 +39,8 @@ Check these before upgrading from 3.2.0.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.
+* Yaw, pitch and roll from a rotation matrix: `matrix2ypr()`.
+* Rotation matrices between ECI and ECEF: `eci2ecef_matrix()`, `ecef2eci_matrix()`.
 * Rotation matrices for local frames, such as `ecef2enu_matrix()`.
 * Uncertainty: rotate a covariance matrix between ECEF, local and body axes with `rotate_covariance()`,
   and get the ENU covariance from azimuth, elevation and range errors with `aer2enu_covariance()`.

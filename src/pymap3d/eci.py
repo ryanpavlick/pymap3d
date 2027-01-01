@@ -28,6 +28,8 @@ from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = [
     "eci2ecef",
+    "eci2ecef_matrix",
+    "ecef2eci_matrix",
     "ecef2eci",
     "eci2ecef_state",
     "ecef2eci_state",
@@ -228,6 +230,72 @@ def ecef2eci_numpy(
     utc, x, y, z = _match_utc(t, x, y, z)
     rotation = transpose3(eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp))
     return unwrap_scalar(*_apply_rotation(rotation, x, y, z))
+
+
+def eci2ecef_matrix(
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Rotation matrix that maps ECI vectors into ECEF
+
+    It gives the same position as ``eci2ecef()``. It is also for directions, attitudes, and the
+    covariance of a position, with ``rotate_covariance()``. It isn't enough for velocity relative to
+    the rotating Earth: use ``eci2ecef_state()``.
+
+    Parameters
+    ----------
+    time : datetime.datetime, or a list or array of these
+        time (UTC)
+    force_non_astropy : bool
+        if True, use the internal implementation even if Astropy is available
+    delta_ut1 : float, optional
+        UT1-UTC in seconds for the pure-Python path. Defaults to ``0.0``.
+    xp : float, optional
+        Polar motion x coordinate in arcseconds for the pure-Python path.
+    yp : float, optional
+        Polar motion y coordinate in arcseconds for the pure-Python path.
+
+    Results
+    -------
+    matrix : tuple
+        3x3 rotation matrix. Its elements are arrays if there is more than one time.
+    """
+
+    if not force_non_astropy and have_astropy():
+        warn_eop_ignored(delta_ut1, xp, yp)
+        times = times2array(time)
+        # each unit vector at all times
+        extra = (1,) * (0 if times is None else times.ndim)
+        x, y, z = numpy.eye(3).reshape(3, 3, *extra)
+        rows = eci2ecef_astropy(x, y, z, time)
+        return tuple(unwrap_scalar(*(row[j] for j in range(3))) for row in rows)
+
+    # NaN for missing times
+    utc, one = _match_utc(time, 1.0)
+    rotation = eci_to_ecef_matrix(utc, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    return tuple(unwrap_scalar(*(one * v for v in row)) for row in rotation)
+
+
+def ecef2eci_matrix(
+    time: TimesLike,
+    force_non_astropy: bool = False,
+    *,
+    delta_ut1: float = 0.0,
+    xp: float = 0.0,
+    yp: float = 0.0,
+) -> tuple:
+    """
+    Rotation matrix that maps ECEF vectors into ECI. See ``eci2ecef_matrix()``.
+    """
+
+    return transpose3(
+        eci2ecef_matrix(time, force_non_astropy, delta_ut1=delta_ut1, xp=xp, yp=yp)
+    )
 
 
 def eci2ecef_state(
