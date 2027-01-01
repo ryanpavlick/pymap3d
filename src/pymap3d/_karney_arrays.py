@@ -22,11 +22,15 @@ from .karney import (
     _nC1p,
     _nC2,
     _nC3,
-    _norm2,
     _sum_error,
     _tiny,
     _tol0,
 )
+
+
+def _norm2(x, y):
+    r = np.hypot(x, y)
+    return x / r, y / r
 
 
 def _ang_normalize(x):
@@ -159,7 +163,7 @@ def _lambda12(g: _Geodesic, points, salp1, calp1) -> tuple:
     v = eta - g.f * g._A3f(eps) * salp0 * (sig12 + B312)
 
     arc = np.array((eps, sig12, ssig1, csig1, ssig2, csig2))
-    _, dv, _, _, _ = _lengths(g, arc, dn1, dn2, _REDUCEDLENGTH)
+    _, dv, _ = _lengths(g, arc, dn1, dn2, _REDUCEDLENGTH)
     dv = np.where(calp2 == 0, -2.0 * g._f1 * dn1 / sbet1, dv * g._f1 / (calp2 * cbet2))
 
     return v, dv, salp2, calp2, arc
@@ -170,7 +174,7 @@ def _lengths(g: _Geodesic, arc, dn1, dn2, outmask):
     C1a = [0.0] * (_nC1 + 1)
     C2a = [0.0] * (_nC2 + 1)
     return g._Lengths(
-        eps, sig12, ssig1, csig1, dn1, ssig2, csig2, dn2, None, None, outmask, C1a, C2a
+        eps, sig12, ssig1, csig1, dn1, ssig2, csig2, dn2, outmask, C1a, C2a
     )
 
 

@@ -111,3 +111,4 @@ Check these before upgrading from 3.2.0.
 * `import pymap3d` no longer imports Astropy, which is loaded when first needed.
 * Functions for paths, lines of sight, orbit axes and uncertainty are loaded when first used.
 * The pure-Python ECI transforms are vectorized.
+* `geodesic_inverse()` and `geodesic_direct()` don't use NumPy for single points, which is slower.

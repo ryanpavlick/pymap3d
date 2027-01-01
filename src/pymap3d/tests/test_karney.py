@@ -156,3 +156,29 @@ class TestGeodesicCache:
         ellipsoid.clear_ellipsoid_caches()
         g2 = karney._get_geodesic(None)
         assert g1 is not g2
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_not_finite(bad):
+    for i in range(4):
+        args = [10.0, 20.0, 30.0, 40.0]
+        args[i] = bad
+        assert all(math.isnan(v) for v in karney.geodesic_inverse(*args))
+
+        lat, lon, azim = karney.geodesic_direct(*args)
+        assert math.isnan(lon)
+        if i == 1:
+            # only the longitude is unknown
+            assert (lat, azim) == karney.geodesic_direct(10, 0, 30, 40)[::2]
+        else:
+            assert math.isnan(lat) and math.isnan(azim)
+
+
+def test_numpy_scalars_are_exact():
+    """These are converted to float, which is faster and has the same result"""
+    np = pytest.importorskip("numpy")
+    args = (10.5, 20.25, -30.125, 40.0)
+    for func in (karney.geodesic_inverse, karney.geodesic_direct):
+        out = func(*(np.float32(v) for v in args))
+        assert out == func(*args)
+        assert all(type(v) is float for v in out)
