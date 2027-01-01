@@ -56,7 +56,7 @@ from .body import (
     sez2body,
     sez2body_matrix,
 )
-from .covariance import aer2enu_covariance, rotate_covariance
+from .covariance import aer2enu_covariance, dop, rotate_covariance
 from .dca import (
     enu2dca,
     dca2enu,
@@ -133,6 +133,7 @@ from .sidereal import datetime2sidereal, greenwichsrt
 from .spherical import geodetic2spherical, spherical2geodetic
 from .timeconv import str2dt
 
+from .geoid import Geoid
 from .latitude import (
     geodetic2isometric,
     isometric2geodetic,
@@ -188,6 +189,8 @@ __all__ = [
     "lvlh2ecef_matrix",
     "rotate_covariance",
     "aer2enu_covariance",
+    "dop",
+    "Geoid",
     "quaternion2ypr",
     "ypr2quaternion",
     "body_matrix",

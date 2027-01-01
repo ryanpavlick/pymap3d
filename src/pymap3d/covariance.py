@@ -1,16 +1,20 @@
-"""Convert the uncertainty (covariance) of a position or velocity between coordinate systems"""
+"""Convert the uncertainty (covariance) of a position or velocity between coordinate systems, and dilution
+of precision"""
 
 from __future__ import annotations
+
+from math import nan
 
 try:
     from numpy import asarray, broadcast_arrays, moveaxis, stack
 except ImportError:
     pass
 
-from .mathfun import cos, radians, sin
-from .utils import sequence2array
+from .los import _where
+from .mathfun import cos, radians, sin, sqrt
+from .utils import match_shapes, sequence2array, unwrap_scalar
 
-__all__ = ["rotate_covariance", "aer2enu_covariance"]
+__all__ = ["rotate_covariance", "aer2enu_covariance", "dop"]
 
 
 def rotate_covariance(cov, matrix):
@@ -105,6 +109,101 @@ def aer2enu_covariance(
     var_range = sigma_range**2
 
     return _sandwich(axes, ((var_az, 0.0, 0.0), (0.0, var_el, 0.0), (0.0, 0.0, var_range)))
+
+
+def dop(az, el, min_el=0.0, *, deg: bool = True) -> tuple:
+    """
+    Dilution of precision (DOP) of a satellite navigation receiver, from the directions of the
+    satellites
+
+    Each is the ratio of a standard deviation of the receiver's solution to that of the range
+    measurements, if these have equal and independent errors. The receiver solves for its position
+    and for one clock error, so satellites of systems with different clocks can't be mixed.
+
+    Parameters
+    ----------
+    az : array-like float
+        azimuth of each satellite, clockwise from north, such as from ``ecef2aer()``.
+        The first dimension is satellites. Others, such as time, are kept in the results.
+    el : array-like float
+        elevation angle of each satellite above the horizon
+    min_el : float, optional
+        satellites below this elevation angle aren't used
+    deg : bool, optional
+        degrees input (False: radians in)
+
+    Results
+    -------
+    gdop : array-like float
+        geometric: position and time together
+    pdop : array-like float
+        position: horizontal and vertical together
+    hdop : array-like float
+        horizontal position
+    vdop : array-like float
+        vertical position
+    tdop : array-like float
+        time. Multiply by the range error, and divide by the speed of light, for the clock error
+
+    Satellites with NaN azimuth or elevation aren't used. Values are NaN if there are fewer than four
+    satellites, or if their directions don't determine a position, as for all at the same elevation.
+    """
+
+    az, el = match_shapes(*sequence2array(az, el))
+    try:
+        if len(az) != len(el):
+            raise ValueError("az and el must have one value for each satellite")
+    except TypeError:
+        raise ValueError("az and el must be arrays or lists of satellites") from None
+
+    count = 0.0
+    directions = []
+    for a, e in zip(az, el):
+        used = (e >= min_el) & (a == a)
+        a, e = _where(used, a, 0.0), _where(used, e, 0.0)
+        if deg:
+            a, e = radians(a), radians(e)
+        directions.append((used, (cos(e) * sin(a), cos(e) * cos(a), sin(e))))
+        count = count + 1.0 * used
+
+    # The clock error is the same for all satellites, so the position depends only on how the
+    # directions differ from their mean. This leaves a 3x3 matrix to invert, instead of 4x4.
+    enough = count >= 4
+    n = _where(enough, count, 1.0)
+    index = range(3)
+    mean = [sum((used * u[i] for used, u in directions), 0.0 * count) / n for i in index]
+    spread = [(used, [u[i] - mean[i] for i in index]) for used, u in directions]
+    xx, yy, zz, xy, xz, yz = (
+        sum((used * d[i] * d[j] for used, d in spread), 0.0 * count)
+        for i, j in ((0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2))
+    )
+
+    cxx, cyy, czz = yy * zz - yz**2, xx * zz - xz**2, xx * yy - xy**2
+    cxy, cxz, cyz = xz * yz - xy * zz, xy * yz - xz * yy, xy * xz - yz * xx
+    det = xx * cxx + xy * cxy + xz * cxz
+
+    # the limits are for directions that are in one plane, or all the same, except for rounding
+    size = (xx + yy + zz) / 3
+    solved = enough & (size > 1e-20) & (det > 1e-13 * size**3)
+    det = _where(solved, det, 1.0)
+
+    east, north, up = (_where(solved, c / det, nan) for c in (cxx, cyy, czz))
+    e, n_, u = mean
+    time = (
+        1 / n
+        + e**2 * east
+        + n_**2 * north
+        + u**2 * up
+        + 2 * (e * n_ * cxy + e * u * cxz + n_ * u * cyz) / det
+    )
+
+    return unwrap_scalar(
+        sqrt(east + north + up + time),
+        sqrt(east + north + up),
+        sqrt(east + north),
+        sqrt(up),
+        sqrt(time),
+    )
 
 
 def _sandwich(a, cov):

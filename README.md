@@ -215,7 +215,8 @@ nwu2aer  nwu2ecef   nwu2geodetic
 sez2aer  sez2ecef   sez2geodetic
          ecef2sez_matrix  sez2ecef_matrix
 quaternion2ypr ypr2quaternion
-rotate_covariance aer2enu_covariance
+rotate_covariance aer2enu_covariance dop
+Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
@@ -403,6 +404,28 @@ or get it from the standard deviations of azimuth, elevation and slant range:
 ```python
 cov_enu = pm.aer2enu_covariance(az, el, srange, sigma_az, sigma_el, sigma_range)
 cov_ecef = pm.rotate_covariance(cov_enu, pm.enu2ecef_matrix(lat0, lon0))
+```
+
+Dilution of precision of a satellite navigation receiver, from the azimuth and elevation of each
+satellite. For arrays, the first dimension is satellites, and others can be times:
+
+```python
+az, el, _ = pm.ecef2aer(x, y, z, lat0, lon0, h0)
+gdop, pdop, hdop, vdop, tdop = pm.dop(az, el, min_el=10)
+```
+
+### Height above mean sea level
+
+Altitudes in PyMap3D are above the ellipsoid, which differs from mean sea level (the geoid) by up to
+about 100 meters. To convert, download a geoid file from
+[GeographicLib](https://geographiclib.sourceforge.io/C++/doc/geoid.html), such as `egm96-5`, and give
+the name of the `.pgm` file in it:
+
+```python
+geoid = pm.Geoid("egm96-5.pgm")
+
+alt = height_above_sea_level + geoid.height(lat, lon)
+height_above_sea_level = alt - geoid.height(lat, lon)
 ```
 
 ### Body Frame
