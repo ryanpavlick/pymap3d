@@ -129,6 +129,9 @@ az, el, srange = pm.ecef2aer(x, y, z, 42.4, -71.5, 100)
 
 # with velocity, relative to the rotating Earth
 x, y, z, vx, vy, vz = pm.teme2ecef_state(*(r.T * 1000), *(v.T * 1000), times)
+
+# speed and direction of the point below the satellite, over the ground
+speed, course, climb = pm.ground_track_velocity(x, y, z, vx, vy, vz)
 ```
 
 ### Lines of sight
@@ -219,6 +222,7 @@ rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
 azel2radec radec2azel
+ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 path_length path_points path_nearest
 ecef2lvlh_matrix lvlh2ecef_matrix

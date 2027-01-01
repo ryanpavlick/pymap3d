@@ -73,6 +73,7 @@ from .dca import (
 from .ecef import (
     ecef2enu,
     ecef2enuv,
+    ground_track_velocity,
     ecef2geodetic,
     eci2geodetic,
     enu2ecef,
@@ -220,6 +221,7 @@ __all__ = [
     "body2geodetic",
     "ecef2enu",
     "ecef2enuv",
+    "ground_track_velocity",
     "ecef2geodetic",
     "eci2geodetic",
     "enu2ecef",

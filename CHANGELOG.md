@@ -50,6 +50,8 @@ Check these before upgrading from 3.2.0.
   altitude above it, `ray_intersection()`; whether the Earth is between two points, `line_of_sight()`;
   the horizon of an observer, also at an altitude such as the top of the atmosphere, `horizon()`;
   and the lowest point of a line, `tangent_point()`.
+* Speed and direction over the ground of the point below a satellite or aircraft:
+  `ground_track_velocity()`.
 * Orbit axes (LVLH: forward, right, down) from position and velocity: `ecef2lvlh_matrix()`,
   `lvlh2ecef_matrix()`.
 * Orbit axes aligned with the velocity (VNB: velocity, normal, binormal): `ecef2vnb_matrix()`,
