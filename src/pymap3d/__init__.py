@@ -183,6 +183,7 @@ from .quaternion import (
     ypr2quaternion,
 )
 from .covariance import aer2enu_covariance, dop, rotate_covariance
+from .geoid import Geoid
 
 __all__ = [
     "aer2ecef",
@@ -343,6 +344,7 @@ __all__ = [
     "aer2enu_covariance",
     "dop",
     "rotate_covariance",
+    "Geoid",
 ]
 
 
