@@ -28,7 +28,14 @@ from pymap3d.crossings import gcxsc
 from pymap3d.los import horizon, lookAtSpheroid, reflection_point, tangent_point
 from pymap3d.lox import loxodrome_direct, loxodrome_inverse
 from pymap3d.lvlh import ecef2lvlh_matrix, ecef2vnb_matrix
-from pymap3d.paths import path_nearest
+from pymap3d.paths import (
+    geodetic2path,
+    path2geodetic,
+    path_length,
+    path_nearest,
+    path_points,
+    path_simplify,
+)
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
 from pymap3d.vincenty import track2, vdist
@@ -468,6 +475,56 @@ def nearest():
     return fig
 
 
+def path_coordinates():
+    """Distance along a path and to its side"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.8))
+    lats, lons = [49, 50.4, 49.7], [7, 9.4, 12]
+    ax.plot(lons, lats, "-o", color=BLUE, label="path", mec="white", ms=8)
+    points = (50.5, 7.9), (49.45, 10.3), (50.0, 13.1)
+    for i, (lat0, lon0) in enumerate(points):
+        along, cross = geodetic2path(lat0, lon0, lats, lons)
+        lat, lon = path2geodetic(along, 0, lats, lons)
+        if i == 2:
+            ax.plot((lons[-1], lon), (lats[-1], lat), "--", color=BLUE, label="extended")
+        ax.plot((lon0, lon), (lat0, lat), color=ORANGE, label="" if i else "distance to the side")
+        ax.plot(lon0, lat0, "o", color=INK)
+        ax.annotate(
+            f"along {along / 1e3:.0f} km\ncross {cross / 1e3:+.0f} km",
+            (lon0, lat0),
+            (0, 8 if cross < 0 else -30),
+            textcoords="offset points",
+            ha="center",
+        )
+    local_map(ax)
+    ax.set(xlim=(6.3, 14.2), ylim=(48.7, 51.1))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
+def simplify():
+    """A recorded flight from the side, and the points that are kept"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+    s = np.linspace(0, 1, 120)
+    lats, lons = 50 + 0 * s, 8 + 3 * s
+    alts = np.interp(s, (0, 0.2, 0.55, 0.7, 1), (300, 7500, 7500, 4000, 500))
+    alts += 90 * np.sin(61 * s) * np.cos(23 * s)
+    along = path_length(lats, lons) / 1e3
+    keep = path_simplify(lats, lons, 200, alts=alts)
+    ax.plot(along, alts / 1e3, ".", color=BLUE, ms=5, label=f"{s.size} points recorded")
+    ax.plot(
+        along[keep],
+        alts[keep] / 1e3,
+        "-o",
+        color=ORANGE,
+        mec="white",
+        ms=8,
+        label=f"{keep.sum()} points kept",
+    )
+    ax.set(xlabel="distance along the path [km]", ylabel="altitude [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+    return fig
+
+
 def camera_terrain():
     """A line of sight, followed to the height of the terrain below the last point"""
     fig, ax = plt.subplots(figsize=(5.8, 3.2))
@@ -648,6 +705,8 @@ FIGURES = {
     "geodesic_loxodrome": geodesic_loxodrome,
     "circles": circles,
     "nearest": nearest,
+    "path_coordinates": path_coordinates,
+    "path_simplify": simplify,
     "camera_terrain": camera_terrain,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,

@@ -173,7 +173,14 @@ if TYPE_CHECKING:
     from .geoid import Geoid
     from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
-    from .paths import path_length, path_nearest, path_points
+    from .paths import (
+        geodetic2path,
+        path2geodetic,
+        path_length,
+        path_nearest,
+        path_points,
+        path_simplify,
+    )
     from .quaternion import (
         matrix2quaternion,
         quaternion2matrix,
@@ -198,6 +205,7 @@ if TYPE_CHECKING:
     )
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
+    from .encounters import closest_approach
     from .text import geodetic2text, text2geodetic
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
@@ -229,6 +237,9 @@ _LAZY = {
     "path_length": "paths",
     "path_nearest": "paths",
     "path_points": "paths",
+    "path_simplify": "paths",
+    "geodetic2path": "paths",
+    "path2geodetic": "paths",
     "quaternion2ypr": "quaternion",
     "ypr2quaternion": "quaternion",
     "quaternion2matrix": "quaternion",
@@ -249,6 +260,7 @@ _LAZY = {
     "true_elevation": "refraction",
     "camera2pixel": "camera",
     "pixel2camera": "camera",
+    "closest_approach": "encounters",
     "geodetic2text": "text",
     "text2geodetic": "text",
     "ellipse1": "tracks",
@@ -287,6 +299,7 @@ __all__ = [
     "reflection_point",
     "camera2pixel",
     "pixel2camera",
+    "closest_approach",
     "geodetic2text",
     "text2geodetic",
     "apparent_elevation",
@@ -294,6 +307,9 @@ __all__ = [
     "path_length",
     "path_nearest",
     "path_points",
+    "path_simplify",
+    "geodetic2path",
+    "path2geodetic",
     "wrap180",
     "wrap360",
     "angle_difference",

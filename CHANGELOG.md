@@ -76,6 +76,12 @@ Check these before upgrading from 3.2.0.
 * Point where a signal reflects off the ellipsoid, such as sun glint: `reflection_point()`.
 * Paths of two or more points: `path_length()`, `path_points()` for positions and headings along it,
   and `path_nearest()` for the distance to it.
+* Distance along a path and to its right or left, and back to geodetic coordinates: `geodetic2path()`,
+  `path2geodetic()`.
+* Altitude in all of these functions for paths, with distances in three dimensions: `alts`.
+* Leave out the points of a path that its shape doesn't need, also in three dimensions:
+  `path_simplify()`.
+* When two moving objects are nearest to each other, and how near: `closest_approach()`.
 * Latitude and longitude from and to text in degrees, minutes and seconds: `text2geodetic()`,
   `geodetic2text()`.
 * Wrap and subtract angles, and convert azimuths to angles counterclockwise from east: `wrap180()`,

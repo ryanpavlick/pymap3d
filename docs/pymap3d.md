@@ -9,6 +9,7 @@
 | `pymap3d.body` `pymap3d.quaternion` `pymap3d.lvlh` | axes of vehicles and orbits |
 | `pymap3d.karney` `pymap3d.vincenty` `pymap3d.lox` | distance and azimuth between points |
 | `pymap3d.tracks` `pymap3d.paths` `pymap3d.crossings` `pymap3d.area` | tracks, circles, paths, crossings and areas |
+| `pymap3d.encounters` | when two moving objects are nearest to each other |
 | `pymap3d.angles` `pymap3d.text` | wrap and subtract angles, latitude and longitude as text |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
 | `pymap3d.camera` | directions that the pixels of a camera look in |

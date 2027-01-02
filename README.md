@@ -210,6 +210,45 @@ lat, lon, distance, along = pm.path_nearest(41.5, -72, lats, lons)
 lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on the route
 length = pm.path_length(lats, lons)[-1]
 ```
+
+Positions can also be given as the distance along the route, and to its right (positive) or left:
+
+```python
+along, cross = pm.geodetic2path(41.5, -72, lats, lons)
+lat, lon = pm.path2geodetic(along + 10e3, 500, lats, lons)  # 10 km ahead, 500 m to the right
+```
+
+With altitudes, distances are in three dimensions. Each function then also gives an altitude, or the
+height above the path:
+
+```python
+alts = [0, 9000, 1000]
+
+length = pm.path_length(lats, lons, alts=alts)[-1]
+lat, lon, heading, alt = pm.path_points(lats, lons, 100e3, alts=alts)
+lat, lon, distance, along, alt = pm.path_nearest(41.5, -72, lats, lons, alt0=5000, alts=alts)
+along, cross, up = pm.geodetic2path(41.5, -72, lats, lons, alt=5000, alts=alts)
+```
+
+Leave out the points of a recorded track that aren't needed for its shape, here to within 50 meters to
+the side and 10 meters in altitude. `lats`, `lons`, `alts` and `times` are NumPy arrays:
+
+```python
+keep = pm.path_simplify(lats, lons, 50, alts=alts, vertical_tolerance=10)
+lats, lons, alts, times = lats[keep], lons[keep], alts[keep], times[keep]
+```
+
+### Two moving objects
+
+When two aircraft are nearest to each other, and how near. The times of both tracks can be different,
+and are numbers or datetimes:
+
+```python
+time, distance, lat1, lon1, alt1, lat2, lon2, alt2 = pm.closest_approach(
+    times1, lats1, lons1, alts1, times2, lats2, lons2, alts2
+)
+```
+
 ### Coordinates as text
 
 ```python
@@ -316,7 +355,8 @@ ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
 pixel2camera camera2pixel
-path_length path_points path_nearest
+path_length path_points path_nearest path_simplify geodetic2path path2geodetic
+closest_approach
 geodetic2text text2geodetic
 wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
 ecef2lvlh_matrix lvlh2ecef_matrix
