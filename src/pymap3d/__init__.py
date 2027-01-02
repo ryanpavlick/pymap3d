@@ -197,6 +197,7 @@ if TYPE_CHECKING:
         geodetic2ecef_jacobian,
     )
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
+    from .camera import camera2pixel, pixel2camera
     from .text import geodetic2text, text2geodetic
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
@@ -246,6 +247,8 @@ _LAZY = {
     "aer2ecef_state": "rates",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
+    "camera2pixel": "camera",
+    "pixel2camera": "camera",
     "geodetic2text": "text",
     "text2geodetic": "text",
     "ellipse1": "tracks",
@@ -282,6 +285,8 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "camera2pixel",
+    "pixel2camera",
     "geodetic2text",
     "text2geodetic",
     "apparent_elevation",

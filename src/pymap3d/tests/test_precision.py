@@ -1,0 +1,29 @@
+"""Single precision input is converted with double precision"""
+
+from __future__ import annotations
+
+import pytest
+
+import pymap3d as pm
+
+np = pytest.importorskip("numpy")
+
+CAMERA = (1000, 1100, 959.5, 539.5, (-0.28, 0.09, 0.001, -0.0005, -0.01))
+
+
+@pytest.mark.parametrize(
+    "func, columns",
+    [
+        (lambda x, y: pm.pixel2camera(x, y, *CAMERA), ([0, 700, 1919], [0, 300, 1079])),
+        (lambda x, y, z: pm.camera2pixel(x, y, z, *CAMERA), ([0, 1, 2], [1, -1, 0], [5, 6, 7])),
+    ],
+)
+@pytest.mark.parametrize("dtype", ["float32", "int32"])
+def test_same_as_double(func, columns, dtype):
+    # all of these values are exact in single precision
+    def run(dtype, index=slice(None)):
+        return np.asarray(func(*(np.asarray(v, dtype=dtype)[index] for v in columns)))
+
+    expected = run("float64")
+    assert run(dtype) == pytest.approx(expected, rel=1e-12, abs=1e-8)
+    assert run(dtype, 0) == pytest.approx(expected[..., 0], rel=1e-12, abs=1e-8)

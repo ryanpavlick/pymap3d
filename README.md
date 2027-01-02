@@ -183,6 +183,22 @@ about a degree of the horizon. For other conditions or planets, `atmosphere` can
 refractivity (refractive index - 1) at zero altitude and the altitude in meters over which it falls by a
 factor of e.
 
+### Cameras
+
+The direction that a pixel looks in, from the focal length and the middle of the image in pixels, and the
+pixel where something is seen. Lens distortion can be given with the coefficients of OpenCV:
+
+```python
+right, down, forward = pm.pixel2camera(px, py, fx, fy, cx, cy, distortion)
+px, py = pm.camera2pixel(right, down, forward, fx, fy, cx, cy, distortion)
+
+# with the attitude of the camera
+north, east, below = pm.body2ned(forward, right, down, yaw, pitch, roll)
+```
+
+The API documentation of `pymap3d.camera` has examples of where that is on the ground, also with a
+terrain model.
+
 ### Paths
 
 How far an aircraft is from its planned route, and how far along it:
@@ -299,6 +315,7 @@ azel2radec radec2azel
 ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
+pixel2camera camera2pixel
 path_length path_points path_nearest
 geodetic2text text2geodetic
 wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
