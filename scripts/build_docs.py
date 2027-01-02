@@ -69,8 +69,9 @@ FUNCTIONS = """<!doctype html>
 <body>
 <nav><a href="../pymap3d.html">PyMap3D documentation</a></nav>
 <h1>Which tutorial uses which function?</h1>
-<p>{used} of {total} functions and classes are in a tutorial. The names link to their documentation, which
-covers all of them. Many of the others are the inverse of one that is used, or the same for other axes.</p>
+<p>The names link to their documentation. {used} of {total} functions and classes are in a tutorial. For the
+others, such as an inverse or the same for other axes, this gives the tutorials of a similar function, with its
+name in front. Functions that are mostly for use inside PyMap3D aren't listed.</p>
 <table>
 <thead><tr><th>Function</th><th>What it does</th><th>Tutorials</th></tr></thead>
 <tbody>
@@ -80,6 +81,59 @@ covers all of them. Many of the others are the inverse of one that is used, or t
 </body>
 </html>
 """
+
+# mostly for use inside PyMap3D, so they aren't in the table of functions
+INTERNAL = {
+    "earth_orientation",
+    "ellipsoid.Model",
+    "ellipsoid.clear_ellipsoid_caches",
+    "ellipsoid.ellipsoid_cache_key",
+    "ellipsoid.get_cached_geodesic",
+    "ellipsoid.resolve_ellipsoid",
+}
+
+# Similar functions that are in a tutorial, for functions that aren't. similar_function() finds inverses,
+# and the same for other axes.
+SIMILAR = {
+    "Geoid": "load_geoid",
+    "azimuth2polar": "polar2azimuth",
+    "body2ecef": "body2geodetic",
+    "body2ecefv": "body2ned",
+    "body_matrix": "ned2body",
+    "bodyaer2ecef": "geodetic2bodyaer",
+    "cart2sph": "cart2pol",
+    "dca2ecef": "dca2geodetic",
+    "dca2ned": "enu2dca",
+    "ecef2body": "geodetic2bodyaer",
+    "ecef2bodyaer": "geodetic2bodyaer",
+    "ecef2bodyv": "ned2body",
+    "ecef2dca": "geodetic2dca",
+    "ecef2enu": "geodetic2enu",
+    "ecef2ned": "geodetic2ned",
+    "aer2dca": "enu2dca",
+    "dca2aer": "enu2dca",
+    "eci2aer": "ecef2aer",
+    "aer2eci": "aer2ecef",
+    "eci2geodetic": "ecef2geodetic",
+    "enu2aer_state": "ecef2aer_state",
+    "aer2enu_state": "aer2ecef_state",
+    "enu2uvw": "enu2ecefv",
+    "uvw2enu": "ecef2enuv",
+    "geodesic_line": "track2",
+    "geodetic2body": "geodetic2bodyaer",
+    "geodetic2eci": "ecef2eci",
+    "geoc2geod": "geocentric2geodetic",
+    "geod2geoc": "geodetic2geocentric",
+    "greenwichsrt": "datetime2sidereal",
+    "haversine": "anglesep",
+    "juliandate": "datetime2sidereal",
+    "matrix2quaternion": "quaternion2matrix",
+    "ned2ecef": "enu2ecef",
+    "quaternion_divide": "quaternion_multiply",
+    "quaternion_norm": "quaternion_normalize",
+    "ecef2nvector": "geodetic2nvector",
+    "nvector2ecef": "nvector2geodetic",
+}
 
 # some docstrings use the heading "Results", but numpydoc only recognizes "Returns"
 RESULTS = re.compile(r"^([ \t]*)Results[ \t]*\n[ \t]*-{3,}[ \t]*$", re.MULTILINE)
@@ -174,13 +228,35 @@ def functions_used(notebook) -> set[tuple[str, str]]:
     }
 
 
+def similar_function(name: str, used: set[str]) -> str | None:
+    """A function in a tutorial that does nearly the same as one that isn't in any"""
+
+    def inverse(n: str) -> str:
+        stem, mark, suffix = n.partition("_")
+        start, two, end = stem.partition("2")
+        if end.endswith("v") and not mark:  # such as ecef2enuv
+            return f"{end[:-1]}2{start}v"
+        return f"{end}2{start}{mark}{suffix}" if two else n
+
+    names = [name, inverse(name)]
+    for axes in ("nwu", "sez", "ned", "enu"):
+        for other in ("ned", "enu"):
+            names += [n.replace(axes, other) for n in names[:2] if axes in n]
+    names += [n.replace("_matrix", "") for n in names if n.endswith("_matrix")]
+    found = [n for n in (SIMILAR.get(name), *names, *map(SIMILAR.get, names)) if n in used]
+    return found[0] if found else None
+
+
 def make_function_table(output: Path, tutorials: dict[str, tuple[str, set]]) -> None:
     """Write a page that links each function to the tutorials that use it"""
     rows = []
     total = used = 0
+    in_tutorials = {n for _, uses in tutorials.values() for _, n in uses}
     for name in public_modules()[1:]:
         module = importlib.import_module(name)
         short = name.rpartition(".")[2]
+        if short in INTERNAL:
+            continue
         public = [
             (n, obj)
             for n, obj in vars(module).items()
@@ -188,24 +264,29 @@ def make_function_table(output: Path, tutorials: dict[str, tuple[str, set]]) -> 
             and (inspect.isfunction(obj) or inspect.isclass(obj))
             and obj.__module__ == name
             and n in getattr(module, "__all__", [n])
+            and f"{short}.{n}" not in INTERNAL
         ]
         if public:
             rows.append(
                 f'<tr><th colspan="3"><a href="../pymap3d/{short}.html">{name}</a></th></tr>'
             )
         for n, obj in public:
-            links = [
-                f'<a href="{page}">{html.escape(title)}</a>'
-                for page, (title, uses) in tutorials.items()
-                if (name, n) in uses
-            ]
+            pages = [p for p, (_, uses) in tutorials.items() if (name, n) in uses]
             total += 1
-            used += bool(links)
+            used += bool(pages)
+            similar = None if pages else similar_function(n, in_tutorials)
+            if similar:
+                pages = [p for p, (_, uses) in tutorials.items() if similar in {u for _, u in uses}]
+            links = ", ".join(
+                f'<a href="{page}">{html.escape(tutorials[page][0])}</a>' for page in pages
+            )
+            if similar:
+                links = f"<code>{similar}</code>: {links}"
             doc = " ".join(inspect.cleandoc(obj.__doc__ or "").partition("\n\n")[0].split())
             doc = html.escape(doc).replace("``", "")
             rows.append(
                 f'<tr><td><a href="../pymap3d/{short}.html#{n}"><code>{n}</code></a></td>'
-                f"<td>{doc}</td><td>{', '.join(links) or '–'}</td></tr>"
+                f"<td>{doc}</td><td>{links or '–'}</td></tr>"
             )
     page = FUNCTIONS.format(used=used, total=total, rows="\n".join(rows))
     (output / "functions.html").write_text(page, encoding="utf-8")
