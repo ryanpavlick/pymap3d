@@ -29,6 +29,8 @@
 Most functions are available directly, such as `pymap3d.geodetic2ecef()`. Some are only in their
 module, such as `pymap3d.los.lookAtSpheroid()`.
 
+Tutorial notebooks in the directory `Examples/notebooks` of the repository show whole tasks, together with other packages.
+
 ![Globe with ECEF axes x, y, z from its center, and the axes east, north, up at a point of its surface](figures/axes.svg)
 
 *ECEF axes start at the center of the Earth and rotate with it: x goes through latitude 0, longitude 0;
