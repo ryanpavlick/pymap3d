@@ -195,6 +195,13 @@ lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on t
 length = pm.path_length(lats, lons)[-1]
 ```
 
+Positions can also be given as the distance along the route, and to its right (positive) or left:
+
+```python
+along, cross = pm.geodetic2path(41.5, -72, lats, lons)
+lat, lon = pm.path2geodetic(along + 10e3, 500, lats, lons)  # 10 km ahead, 500 m to the right
+```
+
 ### Crossings
 
 Where two routes cross, where a route enters and leaves a circle, and the two places that are at known
@@ -207,6 +214,39 @@ lat, lon = pm.scxsc(40, -75, 300e3, 42, -70, 400e3)  # 300 km from one, and 400 
 ```
 
 Each gives two latitudes and two longitudes, which are NaN if they don't meet.
+
+### Local maps
+
+A map of a site or a robot has one origin, which is given once:
+
+```python
+site = pm.LocalFrame(42, -82, 200)  # x is east, y is north, z is up
+x, y, z = site.geodetic2local(lat, lon, alt)
+lat, lon, alt = site.local2geodetic(x, y, z)
+
+site = pm.LocalFrame(42, -82, 200, azimuth=30)  # y points 30 degrees clockwise from north
+site = pm.LocalFrame(42, -82, 200, matrix=pm.body2enu_matrix(0, 0, 0))  # north, east, down
+```
+
+If the origin isn't known, find it from points that are known in both, such as the track of a robot on
+its own map and from GPS:
+
+```python
+site, miss = pm.LocalFrame.fit(x, y, z, lat, lon, alt)
+site.lat0, site.lon0, site.h0, site.azimuth
+```
+
+`miss` is the distance in meters by which each point disagrees.
+
+### Angles
+
+```python
+pm.wrap180(190)  # -170
+pm.wrap360(-10)  # 350
+pm.angle_difference(350, 10)  # 20: clockwise
+pm.azimuth2polar(0)  # 90: from clockwise of north to counterclockwise of east
+pm.polar2azimuth(90)  # 0
+```
 
 ### Uncertainty on a map
 
@@ -282,7 +322,9 @@ azel2radec radec2azel
 ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
-path_length path_points path_nearest
+path_length path_points path_nearest geodetic2path path2geodetic
+LocalFrame
+wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
 ecef2lvlh_matrix lvlh2ecef_matrix
 ecef2vnb_matrix vnb2ecef_matrix
 areaquad

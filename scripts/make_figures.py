@@ -28,7 +28,7 @@ from pymap3d.crossings import gcxsc
 from pymap3d.los import horizon, lookAtSpheroid, reflection_point, tangent_point
 from pymap3d.lox import loxodrome_direct, loxodrome_inverse
 from pymap3d.lvlh import ecef2lvlh_matrix, ecef2vnb_matrix
-from pymap3d.paths import path_nearest, path_points
+from pymap3d.paths import geodetic2path, path2geodetic, path_nearest, path_points
 from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polygon_distance
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
@@ -470,6 +470,32 @@ def nearest():
     return fig
 
 
+def path_coordinates():
+    """Distance along a path and to its side"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.8))
+    lats, lons = [49, 50.4, 49.7], [7, 9.4, 12]
+    ax.plot(lons, lats, "-o", color=BLUE, label="path", mec="white", ms=8)
+    points = (50.5, 7.9), (49.45, 10.3), (50.0, 13.1)
+    for i, (lat0, lon0) in enumerate(points):
+        along, cross = geodetic2path(lat0, lon0, lats, lons)
+        lat, lon = path2geodetic(along, 0, lats, lons)
+        if i == 2:
+            ax.plot((lons[-1], lon), (lats[-1], lat), "--", color=BLUE, label="extended")
+        ax.plot((lon0, lon), (lat0, lat), color=ORANGE, label="" if i else "distance to the side")
+        ax.plot(lon0, lat0, "o", color=INK)
+        ax.annotate(
+            f"along {along / 1e3:.0f} km\ncross {cross / 1e3:+.0f} km",
+            (lon0, lat0),
+            (0, 8 if cross < 0 else -30),
+            textcoords="offset points",
+            ha="center",
+        )
+    local_map(ax)
+    ax.set(xlim=(6.3, 14.2), ylim=(48.7, 51.1))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
 def polygon():
     """Parts of a path inside a polygon, and the distance of another path"""
     fig, ax = plt.subplots(figsize=(6, 4.6))
@@ -681,6 +707,7 @@ FIGURES = {
     "geodesic_loxodrome": geodesic_loxodrome,
     "circles": circles,
     "nearest": nearest,
+    "path_coordinates": path_coordinates,
     "polygon": polygon,
     "triangulation": triangulation,
     "orbit_axes": orbit_axes,

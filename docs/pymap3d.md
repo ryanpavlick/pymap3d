@@ -3,12 +3,14 @@
 | Module | What it is for |
 |---|---|
 | `pymap3d.aer` `pymap3d.enu` `pymap3d.ned` `pymap3d.nwu` `pymap3d.sez` `pymap3d.dca` | directions and positions as seen by an observer |
+| `pymap3d.localframe` | positions on a local map with one origin |
 | `pymap3d.rates` | rates of azimuth, elevation and range, from velocity |
 | `pymap3d.ecef` `pymap3d.spherical` `pymap3d.nvector` | positions relative to the Earth |
 | `pymap3d.eci` `pymap3d.azelradec` `pymap3d.sidereal` | positions and directions relative to the stars |
 | `pymap3d.body` `pymap3d.quaternion` `pymap3d.lvlh` | axes of vehicles and orbits |
 | `pymap3d.karney` `pymap3d.vincenty` `pymap3d.lox` | distance and azimuth between points |
 | `pymap3d.tracks` `pymap3d.paths` `pymap3d.crossings` `pymap3d.area` | tracks, circles, paths, crossings and areas |
+| `pymap3d.angles` | wrap and subtract angles |
 | `pymap3d.polygons` | points and paths inside a polygon, and distance to it |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
