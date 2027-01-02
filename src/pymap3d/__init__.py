@@ -214,6 +214,7 @@ if TYPE_CHECKING:
     )
     from .triangulation import resection, triangulate
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
+    from .camera import camera2pixel, pixel2camera
     from .encounters import closest_approach
     from .signals import signal_path
     from .text import geodetic2text, text2geodetic
@@ -269,6 +270,8 @@ _LAZY = {
     "aer2ecef_state": "rates",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
+    "camera2pixel": "camera",
+    "pixel2camera": "camera",
     "closest_approach": "encounters",
     "resection": "triangulation",
     "signal_path": "signals",
@@ -318,6 +321,8 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "camera2pixel",
+    "pixel2camera",
     "closest_approach",
     "resection",
     "signal_path",
