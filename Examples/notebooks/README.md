@@ -21,6 +21,9 @@ GitHub shows them with their results, so there is no need to install anything to
 | [Rocket](14_rocket.ipynb) | Simulate a launch, and see what the rotation of the Earth does | SciPy |
 | [Reflections](15_reflections.ipynb) | Find where GPS signals bounce off the sea and pass through the air | sgp4, xarray, Cartopy |
 | [Global average](16_global_average.ipynb) | Average a weather map with the true area of each cell | xarray, Cartopy |
+| [Search aircraft](17_search_aircraft.ipynb) | Find where a boat is as seen from a turning aircraft, and which part of the sea was scanned | SciPy, pandas |
+| [Arctic buoys](18_arctic_buoys.ipynb) | Average, interpolate and find neighbors near the pole and the 180° meridian | SciPy, pandas, Cartopy |
+| [Planets](19_planets.ipynb) | Use the right latitude and radius on the Earth, the Moon and Mars | pyproj, pandas |
 
 ## Run them
 
