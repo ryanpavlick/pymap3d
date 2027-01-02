@@ -267,6 +267,7 @@ quaternion2ypr ypr2quaternion matrix2ypr
 quaternion2matrix matrix2quaternion
 quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
 quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
+ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
@@ -451,6 +452,18 @@ import pymap3d as pm
 r_ecef_to_enu = pm.ecef2enu_matrix(lat0, lon0)
 r_enu_to_ecef = pm.enu2ecef_matrix(lat0, lon0)
 ```
+
+### Rates of azimuth, elevation and range
+
+How fast an antenna or telescope has to turn to follow a target, and how fast its distance changes:
+
+```python
+az, el, srange, az_rate, el_rate, range_rate = pm.ecef2aer_state(x, y, z, vx, vy, vz, lat0, lon0, h0)
+```
+
+Velocity is in meters/second relative to the rotating Earth, and angle rates are in degrees/second.
+For a satellite in ECI or TEME, use `eci2ecef_state()` or `teme2ecef_state()` first. The range rate gives
+the Doppler shift of a signal from the target, `-range_rate / 299792458 * frequency`.
 
 ### Uncertainty
 

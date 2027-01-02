@@ -3,6 +3,7 @@
 | Module | What it is for |
 |---|---|
 | `pymap3d.aer` `pymap3d.enu` `pymap3d.ned` `pymap3d.nwu` `pymap3d.sez` `pymap3d.dca` | directions and positions as seen by an observer |
+| `pymap3d.rates` | rates of azimuth, elevation and range, from velocity |
 | `pymap3d.ecef` `pymap3d.spherical` `pymap3d.nvector` | positions relative to the Earth |
 | `pymap3d.eci` `pymap3d.azelradec` `pymap3d.sidereal` | positions and directions relative to the stars |
 | `pymap3d.body` `pymap3d.quaternion` `pymap3d.lvlh` | axes of vehicles and orbits |

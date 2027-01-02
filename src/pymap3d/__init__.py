@@ -183,6 +183,7 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
@@ -220,6 +221,10 @@ _LAZY = {
     "quaternion_normalize": "quaternion",
     "quaternion_rotate": "quaternion",
     "quaternion_interpolate": "quaternion",
+    "enu2aer_state": "rates",
+    "aer2enu_state": "rates",
+    "ecef2aer_state": "rates",
+    "aer2ecef_state": "rates",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
     "ellipse1": "tracks",
@@ -233,6 +238,10 @@ __all__ = [
     "aer2geodetic",
     "ecef2aer",
     "geodetic2aer",
+    "enu2aer_state",
+    "aer2enu_state",
+    "ecef2aer_state",
+    "aer2ecef_state",
     "areaquad",
     "track1",
     "gcxgc",
