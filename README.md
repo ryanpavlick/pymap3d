@@ -194,6 +194,18 @@ lat, lon, distance, along = pm.path_nearest(41.5, -72, lats, lons)
 lat, lon, heading = pm.path_points(lats, lons, along + 10e3)  # 10 km ahead on the route
 length = pm.path_length(lats, lons)[-1]
 ```
+### Coordinates as text
+
+```python
+pm.text2geodetic("42°30′00″N 82°15′00″W")  # 42.5, -82.25
+pm.text2geodetic("N42 30.0 W082 15.0")
+pm.text2geodetic("423000N0821500W")
+
+pm.geodetic2text(42.5, -82.25)  # 42°30′00.0″N 82°15′00.0″W
+pm.geodetic2text(42.5, -82.25, "dm")  # 42°30.000′N 82°15.000′W
+```
+
+Text that could have more than one meaning raises an error.
 
 ### Crossings
 
@@ -207,6 +219,15 @@ lat, lon = pm.scxsc(40, -75, 300e3, 42, -70, 400e3)  # 300 km from one, and 400 
 ```
 
 Each gives two latitudes and two longitudes, which are NaN if they don't meet.
+### Angles
+
+```python
+pm.wrap180(190)  # -170
+pm.wrap360(-10)  # 350
+pm.angle_difference(350, 10)  # 20: clockwise
+pm.azimuth2polar(0)  # 90: from clockwise of north to counterclockwise of east
+pm.polar2azimuth(90)  # 0
+```
 
 ### Uncertainty on a map
 
@@ -275,6 +296,8 @@ ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
 path_length path_points path_nearest
+geodetic2text text2geodetic
+wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
 ecef2lvlh_matrix lvlh2ecef_matrix
 ecef2vnb_matrix vnb2ecef_matrix
 areaquad

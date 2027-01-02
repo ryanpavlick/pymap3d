@@ -162,6 +162,7 @@ from .nvector import (
 from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
 
 if TYPE_CHECKING:
+    from .angles import angle_difference, azimuth2polar, polar2azimuth, wrap180, wrap360
     from .area import areaquad
     from .covariance import aer2enu_covariance, dop, rotate_covariance
     from .crossings import gcxgc, gcxsc, scxsc
@@ -183,11 +184,17 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .text import geodetic2text, text2geodetic
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
 # These are imported when first used, so that importing PyMap3D is fast
 _LAZY = {
+    "wrap180": "angles",
+    "wrap360": "angles",
+    "angle_difference": "angles",
+    "azimuth2polar": "angles",
+    "polar2azimuth": "angles",
     "areaquad": "area",
     "aer2enu_covariance": "covariance",
     "dop": "covariance",
@@ -222,6 +229,8 @@ _LAZY = {
     "quaternion_interpolate": "quaternion",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
+    "geodetic2text": "text",
+    "text2geodetic": "text",
     "ellipse1": "tracks",
     "scircle1": "tracks",
     "scircle2": "tracks",
@@ -246,11 +255,18 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "geodetic2text",
+    "text2geodetic",
     "apparent_elevation",
     "true_elevation",
     "path_length",
     "path_nearest",
     "path_points",
+    "wrap180",
+    "wrap360",
+    "angle_difference",
+    "azimuth2polar",
+    "polar2azimuth",
     "ecef2lvlh_matrix",
     "lvlh2ecef_matrix",
     "ecef2vnb_matrix",

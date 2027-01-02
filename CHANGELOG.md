@@ -67,6 +67,10 @@ Check these before upgrading from 3.2.0.
 * Point where a signal reflects off the ellipsoid, such as sun glint: `reflection_point()`.
 * Paths of two or more points: `path_length()`, `path_points()` for positions and headings along it,
   and `path_nearest()` for the distance to it.
+* Latitude and longitude from and to text in degrees, minutes and seconds: `text2geodetic()`,
+  `geodetic2text()`.
+* Wrap and subtract angles, and convert azimuths to angles counterclockwise from east: `wrap180()`,
+  `wrap360()`, `angle_difference()`, `azimuth2polar()`, `polar2azimuth()`.
 * Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:
   `track1()`, `scircle1()`, `scircle2()`, `ellipse1()`.
 * Crossings of two geodesics, of a geodesic and a circle, and of two circles, on the ellipsoid:
