@@ -10,3 +10,8 @@ R_x = \begin{bmatrix} 1 & 0 & 0 \\ 0 & \cos\phi & -\sin\phi \\ 0 & \sin\phi & \c
 
 `body2ned_matrix()` gives \(R\), and `ned2body_matrix()` its transpose. Other local axes differ only in
 the order and signs of their rows or columns.
+
+`geodetic2bodyaer()` and `ecef2bodyaer()` give the direction and distance of a target as seen from a vehicle. From its
+forward, right, down coordinates \((x, y, z)\), azimuth from the nose is \(\operatorname{atan2}(y, x)\), and elevation is
+\(\operatorname{atan2}(-z, \sqrt{x^2 + y^2})\). For rates of change as seen from a moving vehicle, relative to north and the
+horizon, see `pymap3d.rates`.
