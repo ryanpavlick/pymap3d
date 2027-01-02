@@ -166,13 +166,15 @@ from .nvector import (
 from .rcurve import parallel, meridian, transverse, directional, geocentric_radius
 
 if TYPE_CHECKING:
+    from .angles import angle_difference, azimuth2polar, polar2azimuth, wrap180, wrap360
     from .area import areaquad
     from .covariance import aer2enu_covariance, dop, rotate_covariance
     from .crossings import gcxgc, gcxsc, scxsc
     from .geoid import Geoid
+    from .localframe import LocalFrame
     from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
-    from .paths import path_length, path_nearest, path_points
+    from .paths import geodetic2path, path2geodetic, path_length, path_nearest, path_points
     from .quaternion import (
         matrix2quaternion,
         quaternion2matrix,
@@ -210,6 +212,11 @@ if TYPE_CHECKING:
 
 # These are imported when first used, so that importing PyMap3D is fast
 _LAZY = {
+    "wrap180": "angles",
+    "wrap360": "angles",
+    "angle_difference": "angles",
+    "azimuth2polar": "angles",
+    "polar2azimuth": "angles",
     "areaquad": "area",
     "aer2enu_covariance": "covariance",
     "dop": "covariance",
@@ -218,6 +225,7 @@ _LAZY = {
     "gcxsc": "crossings",
     "scxsc": "crossings",
     "Geoid": "geoid",
+    "LocalFrame": "localframe",
     "horizon": "los",
     "line_of_sight": "los",
     "ray_intersection": "los",
@@ -230,6 +238,8 @@ _LAZY = {
     "path_length": "paths",
     "path_nearest": "paths",
     "path_points": "paths",
+    "geodetic2path": "paths",
+    "path2geodetic": "paths",
     "quaternion2ypr": "quaternion",
     "ypr2quaternion": "quaternion",
     "quaternion2matrix": "quaternion",
@@ -297,6 +307,14 @@ __all__ = [
     "path_length",
     "path_nearest",
     "path_points",
+    "geodetic2path",
+    "path2geodetic",
+    "LocalFrame",
+    "wrap180",
+    "wrap360",
+    "angle_difference",
+    "azimuth2polar",
+    "polar2azimuth",
     "triangulate",
     "point_in_polygon",
     "path_in_polygon",

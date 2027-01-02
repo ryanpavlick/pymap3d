@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from math import nan
+from bisect import bisect_right
+from math import isfinite, nan
 from typing import Any
 
 from ._typing import FloatLike
@@ -16,7 +17,7 @@ try:
 except ImportError:
     pass
 
-__all__ = ["path_length", "path_points", "path_nearest"]
+__all__ = ["path_length", "path_points", "path_nearest", "geodetic2path", "path2geodetic"]
 
 # distances beyond the end of a path by less than this are due to rounding [meters]
 _ROUNDING = 1e-6
@@ -179,6 +180,232 @@ def path_nearest(
         lat, lon = radians(lat), radians(lon)
 
     return unwrap_scalar(lat, lon, dist, along)
+
+
+def geodetic2path(
+    lat: FloatLike, lon: FloatLike, lats, lons, ell: Ellipsoid | None = None, deg: bool = True
+) -> tuple:
+    """
+    Geodetic coordinates to distances along a path and to its side
+
+    These are also called along-track and cross-track distance, or Frenet coordinates. The path is
+    extended in a straight line (geodesic) before its start and after its end, unless it is closed:
+    its last point is the same as its first.
+
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude
+    lon : array-like float
+        geodetic longitude
+    lats : sequence of float
+        geodetic latitudes of the points of the path, at least two
+    lons : sequence of float
+        geodetic longitudes of the points of the path
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input  (False: radians in)
+
+    Results
+    -------
+    along : array-like float
+        ground distance along the path from its first point to the nearest point [meters]. It is
+        negative before the start, and more than ``path_length()`` after the end.
+    cross : array-like float
+        ground distance from the path, positive to the right and negative to the left [meters]
+
+    On the outer side of a turn, the nearest point is the corner for all directions between the
+    perpendiculars of both legs. All those positions at the same distance have the same coordinates,
+    so ``path2geodetic()`` gives only one of them.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
+    """
+
+    point: Any = match_shapes(*sequence2array(lat, lon))
+    lat, lon = point if deg else (degrees(v) for v in point)
+    segments, starts, closed = _directed_segments(lats, lons, ell, deg)
+    length = starts[-1]
+
+    if getattr(lat, "ndim", 0):
+        shape = point[0].shape
+        lat, lon = (numpy.ravel(v) for v in (lat, lon))
+        near_lat, near_lon, dist, along = _nearest_arrays(lat, lon, segments, ell)
+        if not closed:
+            for segment, start, chosen in (
+                (segments[0], 0.0, along <= 0),
+                (segments[-1], starts[-2], along >= length),
+            ):
+                if not chosen.any():
+                    continue
+                found = _extended(lat[chosen], lon[chosen], segment, start, ell)
+                near_lat[chosen], near_lon[chosen], dist[chosen], along[chosen] = found
+        before, after = _directions(along, segments, starts, closed, ell)
+        known = numpy.isfinite(along)
+        side = numpy.full(along.shape, nan)
+        _, toward, _ = geodesic_inverse(
+            near_lat[known], near_lon[known], lat[known], lon[known], ell=ell
+        )
+        side[known] = _side(toward, before[known], after[known])
+        # + 0.0 is for no negative zeros
+        cross = numpy.where(side < 0, -dist, dist) + 0.0
+        return along.reshape(shape), cross.reshape(shape)
+
+    lat, lon = float(lat), float(lon)  # type: ignore[arg-type]
+    near_lat, near_lon, dist, along = _nearest_scalar(lat, lon, segments, ell)
+    if not isfinite(along):
+        return nan, nan
+    if not closed and along <= 0:
+        near_lat, near_lon, dist, along = _extended(lat, lon, segments[0], 0.0, ell)
+    elif not closed and along >= length:
+        near_lat, near_lon, dist, along = _extended(lat, lon, segments[-1], starts[-2], ell)
+    before, after = _directions(along, segments, starts, closed, ell)
+    _, toward, _ = geodesic_inverse(near_lat, near_lon, lat, lon, ell=ell)
+    cross = -dist if _side(toward, before, after) < 0 else dist
+
+    return float(along), float(cross) + 0.0
+
+
+def path2geodetic(
+    along: FloatLike, cross: FloatLike, lats, lons, ell: Ellipsoid | None = None, deg: bool = True
+) -> tuple:
+    """
+    Distances along a path and to its side to geodetic coordinates
+
+    The path is extended in a straight line (geodesic) before its start and after its end. If the
+    path is closed, its last point being the same as its first, it is followed again instead.
+
+    Parameters
+    ----------
+    along : array-like float
+        ground distance along the path from its first point [meters]. It may be negative, or more
+        than ``path_length()``.
+    cross : array-like float
+        ground distance from the path, positive to the right and negative to the left [meters]
+    lats : sequence of float
+        geodetic latitudes of the points of the path, at least two
+    lons : sequence of float
+        geodetic longitudes of the points of the path
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Results
+    -------
+    lat : array-like float
+        geodetic latitude
+    lon : array-like float
+        geodetic longitude
+
+    The position is at a right angle to the path. Where the path turns, this is from its new
+    direction. On the inner side of a turn, another part of the path may be nearer, and then
+    ``geodetic2path()`` gives the distances for that part.
+
+    References
+    ----------
+    * Karney, C. F. F. (2013). Algorithms for geodesics. Journal of Geodesy 87, 43-55.
+      https://doi.org/10.1007/s00190-012-0578-z
+    """
+
+    along, cross = match_shapes(*sequence2array(along, cross))
+    segments, starts, closed = _directed_segments(lats, lons, ell, deg)
+    if closed:
+        along = along % starts[-1]  # type: ignore[operator]
+
+    if getattr(along, "ndim", 0):
+        i: Any = numpy.searchsorted(starts[1:-1], along, side="right")
+        lat, lon, azim, start = (
+            numpy.asarray(column)[i]
+            for column in zip(*((*s[:2], s[4], t) for s, t in zip(segments, starts)))
+        )
+    else:
+        along, cross = float(along), float(cross)  # type: ignore[arg-type]
+        if not (isfinite(along) and isfinite(cross)):
+            return nan, nan
+        i = bisect_right(starts, along, 1, len(starts) - 1) - 1
+        (lat, lon, _, _, azim, _), start = segments[i], starts[i]
+
+    lat, lon, heading = geodesic_direct(lat, lon, azim, along - start, ell=ell)
+    lat, lon, _ = geodesic_direct(lat, lon, heading + 90, cross, ell=ell)
+    if not deg:
+        lat, lon = radians(lat), radians(lon)
+
+    return unwrap_scalar(lat, lon)
+
+
+def _directed_segments(lats, lons, ell, deg: bool) -> tuple:
+    """Segments that have a direction, distance to the start of each and the end, if it is closed"""
+
+    segments = [s for s in _segments(lats, lons, ell, deg) if s[5] > 0]
+    if not segments:
+        raise ValueError("all points of the path are the same, so it has no direction")
+
+    starts = [0.0]
+    for segment in segments:
+        starts.append(starts[-1] + segment[5])
+    (lat1, lon1), (lat2, lon2) = segments[0][:2], segments[-1][2:4]
+    gap, _, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell)
+
+    return segments, starts, gap < _ROUNDING
+
+
+def _extended(lat, lon, segment: tuple, start: float, ell) -> tuple:
+    """Like path_nearest(), for the line through a segment"""
+
+    lat1, lon1, _, _, azim, length = segment
+    s = _foot(lat, lon, lat1, lon1, azim, length, ell)
+    near_lat, near_lon, _ = geodesic_direct(lat1, lon1, azim, s, ell=ell)
+    dist, _, _ = geodesic_inverse(near_lat, near_lon, lat, lon, ell=ell)
+
+    return near_lat, near_lon, dist, start + s
+
+
+def _directions(along, segments: list, starts: list, closed: bool, ell) -> tuple:
+    """Azimuth of the path just before and just after a distance along it. Only corners differ."""
+
+    last = len(segments) - 1
+    out = []
+    for shift in (-_ROUNDING, _ROUNDING):
+        if hasattr(along, "shape"):
+            i: Any = numpy.searchsorted(starts[1:-1], along + shift, side="right")
+            if closed:
+                i = numpy.where(along + shift < 0, last, i)
+                i = numpy.where(along + shift >= starts[-1], 0, i)
+            lat, lon, azim, length, start = (
+                numpy.asarray(column)[i]
+                for column in zip(*((*s[:2], *s[4:], t) for s, t in zip(segments, starts)))
+            )
+        else:
+            i = bisect_right(starts, along + shift, 1, last + 1) - 1
+            if closed and along + shift < 0:
+                i = last
+            elif closed and along + shift >= starts[-1]:
+                i = 0
+            (lat, lon, _, _, azim, length), start = segments[i], starts[i]
+        s = along - start
+        if closed:
+            # the same place, one lap earlier or later
+            s = _clip(s, length)
+        _, _, heading = geodesic_direct(lat, lon, azim, s, ell=ell)
+        out.append(heading)
+
+    return out[0], out[1]
+
+
+def _clip(s, length):
+    if hasattr(s, "shape"):
+        return numpy.clip(s, 0, length)
+    return min(max(s, 0.0), length)
+
+
+def _side(toward, before, after):
+    """Positive if a direction is to the right of a path, from the mean direction of both legs"""
+
+    return sin(radians(toward - before)) + sin(radians(toward - after))
 
 
 def _nearest_scalar(lat0, lon0, segments: list, ell) -> tuple:
