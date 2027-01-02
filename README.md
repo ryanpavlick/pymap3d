@@ -268,6 +268,13 @@ quaternion2matrix matrix2quaternion
 quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
 quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
+ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
+point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
+triangulate
+itrf2itrf plate_velocity
+normal_gravity altitude2geopotential geopotential2altitude
+geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
+         aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
@@ -465,6 +472,54 @@ Velocity is in meters/second relative to the rotating Earth, and angle rates are
 For a satellite in ECI or TEME, use `eci2ecef_state()` or `teme2ecef_state()` first. The range rate gives
 the Doppler shift of a signal from the target, `-range_rate / 299792458 * frequency`.
 
+If the observer moves too, such as an aircraft, add its ECEF velocity: `velocity0=(vx0, vy0, vz0)`.
+For directions relative to the nose of a vehicle instead of north:
+
+```python
+az, el, srange = pm.geodetic2bodyaer(lat, lon, alt, lat0, lon0, h0, yaw, pitch, roll)
+```
+
+### Polygons
+
+Edges are geodesics. Polygons can contain a pole, cross the 180 degree meridian, and have holes:
+
+```python
+inside = pm.point_in_polygon(lat, lon, poly_lats, poly_lons)
+
+# ground distances along a path where it enters and leaves, and the positions of these
+start, stop = pm.path_in_polygon(lats, lons, poly_lats, poly_lons)
+lat, lon, azimuth = pm.path_points(lats, lons, start)
+
+# how near a path passes, and the nearest points
+dist, lat, lon, poly_lat, poly_lon = pm.path_polygon_distance(lats, lons, poly_lats, poly_lons)
+```
+
+### Position from directions
+
+From the azimuth and elevation of a target as seen from two or more places. `miss` tells how well the
+lines of sight meet:
+
+```python
+lat, lon, alt, miss = pm.triangulate(site_lats, site_lons, site_alts, az, el)
+```
+
+### Versions of ITRF and WGS84
+
+ECEF coordinates differ by centimeters between versions of ITRF and WGS84, and points on the ground move
+with the plates of the Earth:
+
+```python
+x, y, z = pm.itrf2itrf(x, y, z, "ITRF2014", "WGS84 (G2296)", 2026.5)
+vx, vy, vz = pm.plate_velocity(x, y, z, "North America")  # meters per year
+```
+
+### Gravity
+
+```python
+g = pm.normal_gravity(lat, alt)
+geopotential_altitude = pm.altitude2geopotential(lat, alt)
+```
+
 ### Uncertainty
 
 Rotate the 3x3 covariance of a position or velocity with any of the rotation matrices,
@@ -473,6 +528,13 @@ or get it from the standard deviations of azimuth, elevation and slant range:
 ```python
 cov_enu = pm.aer2enu_covariance(az, el, srange, sigma_az, sigma_el, sigma_range)
 cov_ecef = pm.rotate_covariance(cov_enu, pm.enu2ecef_matrix(lat0, lon0))
+```
+
+Partial derivatives convert it between coordinates that aren't a rotation apart, such as ECEF to latitude,
+longitude and altitude. They are also what Kalman filters and least squares need:
+
+```python
+cov_geodetic = pm.rotate_covariance(cov_ecef, pm.ecef2geodetic_jacobian(x, y, z))
 ```
 
 Dilution of precision of a satellite navigation receiver, from the azimuth and elevation of each

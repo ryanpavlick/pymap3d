@@ -11,3 +11,11 @@ Azimuth turns very fast if a target passes nearly overhead, and its rate is unde
 
 The observer's axes rotate with the Earth, so a satellite's velocity in ECI or TEME has to be converted
 with `pymap3d.eci.eci2ecef_state()` or `pymap3d.eci.teme2ecef_state()` first.
+
+**Moving observer.** Give `velocity0`, the observer's own velocity. Besides the difference of the velocities, north and up turn
+as the observer moves over the curved Earth. With its velocity \((v_e, v_n)\), latitude \(\varphi\), altitude \(h\), and
+radii of curvature \(M\) and \(N\), the local axes rotate with
+
+$$\omega_e = \frac{-v_n}{M + h}, \qquad \omega_n = \frac{v_e}{N + h}, \qquad \omega_u = \frac{v_e \tan\varphi}{N + h}$$
+
+and \(\omega \times (e, n, u)\) is subtracted from the relative velocity. The turning of the vehicle itself isn't included.

@@ -39,7 +39,20 @@ Check these before upgrading from 3.2.0.
   `eci2ecef_state()`, `ecef2eci_state()`, `eci2geodetic()`, `geodetic2eci()`, `eci2aer()`, `aer2eci()`,
   and the TEME functions. Lists, NumPy, pandas and xarray times are accepted.
 * Rates of azimuth, elevation and slant range from position and velocity, and back: `ecef2aer_state()`,
-  `aer2ecef_state()`, `enu2aer_state()`, `aer2enu_state()`.
+  `aer2ecef_state()`, `enu2aer_state()`, `aer2enu_state()`. The observer can move too, with `velocity0`.
+* Direction and distance of a target relative to the nose and wings of a vehicle: `geodetic2bodyaer()`,
+  `ecef2bodyaer()`, and back: `bodyaer2geodetic()`, `bodyaer2ecef()`.
+* Polygons with geodesic edges, also over a pole or the 180 degree meridian: whether points are inside,
+  `point_in_polygon()`; where a path enters and leaves, `path_polygon_crossings()`, `path_in_polygon()`;
+  and how near it passes, `path_polygon_distance()`.
+* Position from azimuth and elevation measured at two or more places: `triangulate()`.
+* Versions of ITRF and WGS84, such as ITRF2014 and WGS84 (G2139), at any date: `itrf2itrf()`, and the
+  velocity of points on 13 plates: `plate_velocity()`.
+* Normal gravity at any altitude: `normal_gravity()`, and geopotential altitude: `altitude2geopotential()`,
+  `geopotential2altitude()`.
+* Partial derivatives of conversions, for filters, least squares and uncertainty:
+  `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
+  `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.

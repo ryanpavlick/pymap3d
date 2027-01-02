@@ -28,9 +28,11 @@ from pymap3d.crossings import gcxsc
 from pymap3d.los import horizon, lookAtSpheroid, reflection_point, tangent_point
 from pymap3d.lox import loxodrome_direct, loxodrome_inverse
 from pymap3d.lvlh import ecef2lvlh_matrix, ecef2vnb_matrix
-from pymap3d.paths import path_nearest
+from pymap3d.paths import path_nearest, path_points
+from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polygon_distance
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
+from pymap3d.triangulation import triangulate
 from pymap3d.vincenty import track2, vdist
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -468,6 +470,62 @@ def nearest():
     return fig
 
 
+def polygon():
+    """Parts of a path inside a polygon, and the distance of another path"""
+    fig, ax = plt.subplots(figsize=(6, 4.6))
+    outer = [48.8, 48.6, 50.0, 51.0, 50.4], [7.5, 11.5, 12.6, 10.0, 7.2]
+    hole = [49.5, 49.5, 50.1, 50.1], [9.3, 10.4, 10.4, 9.3]
+    for lats, lons in (outer, hole):
+        ax.fill(lons, lats, color="#eef4fc" if lats is outer[0] else "white")
+        ax.plot([*lons, lons[0]], [*lats, lats[0]], color=GRAY, lw=1.2)
+    poly = [*outer[0], np.nan, *hole[0]], [*outer[1], np.nan, *hole[1]]
+
+    path = [49.2, 49.9, 50.1], [6.3, 9.9, 13.8]
+    ax.plot(path[1], path[0], color=ORANGE, lw=1.5, label="path")
+    for i, (start, stop) in enumerate(zip(*path_in_polygon(*path, *poly))):
+        lat, lon, _ = path_points(*path, np.linspace(start, stop, 30))
+        ax.plot(lon, lat, color=BLUE, lw=3.5, label="" if i else "inside the polygon")
+    lat, lon, _, _ = path_polygon_crossings(*path, *poly)
+    ax.plot(lon, lat, "o", color=INK, ms=7, mec="white", label="crossings")
+
+    path = [51.3, 51.5], [10.6, 13.2]
+    ax.plot(path[1], path[0], color=ORANGE, lw=1.5)
+    dist, lat, lon, poly_lat, poly_lon = path_polygon_distance(*path, *poly)
+    ax.plot((lon, poly_lon), (lat, poly_lat), color=AQUA, label="shortest distance")
+    ax.text((lon + poly_lon) / 2 + 0.12, (lat + poly_lat) / 2 - 0.04, f"{dist / 1e3:.0f} km")
+    local_map(ax)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, columnspacing=1.2)
+    return fig
+
+
+def triangulation():
+    """Lines of sight from three places, seen from above"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.4))
+    lat0, lon0 = 50, 10
+    sites = np.array(((-30e3, -20e3, 0), (5e3, -32e3, 0), (38e3, -12e3, 0)))
+    target = np.array((4e3, 18e3, 20e3))
+    lat, lon, alt = pm.enu2geodetic(*sites.T, lat0, lon0, 0)
+    az, el, _ = pm.geodetic2aer(*pm.enu2geodetic(*target, lat0, lon0, 0), lat, lon, alt)
+    az = az + np.array((3, -3, 3.5))
+    for i, (site, a) in enumerate(zip(sites, np.radians(az))):
+        far = site[:2] + 62e3 * np.array((np.sin(a), np.cos(a)))
+        ax.plot(
+            *(np.array((site[:2], far)).T / 1e3),
+            color=BLUE,
+            lw=1.5,
+            label="" if i else "line of sight",
+        )
+    ax.plot(*(sites[:, :2].T / 1e3), "^", color=INK, ms=9, label="observer")
+    found = pm.geodetic2enu(*triangulate(lat, lon, alt, az, el)[:3], lat0, lon0, 0)
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="triangulate()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]", xlim=(-36, 44), ylim=(-36, 30))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
 def orbit_axes():
     """LVLH and VNB axes on an eccentric orbit, in the plane of the orbit"""
     fig, ax = drawing(5.6, 4.4)
@@ -623,6 +681,8 @@ FIGURES = {
     "geodesic_loxodrome": geodesic_loxodrome,
     "circles": circles,
     "nearest": nearest,
+    "polygon": polygon,
+    "triangulation": triangulation,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,
     "sky": sky,
