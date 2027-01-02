@@ -6,13 +6,14 @@ Build the HTML API documentation with pdoc
 
 The default output directory is "site", which Git ignores. Text, equations and figures in the "docs"
 directory are added to the pages of the modules. The notebooks in Examples/notebooks become pages too, with
-the results that are saved in them: they aren't run. Equations are drawn by MathJax, which the browser
+the results that are saved in them: they aren't run. A table links each function to the notebooks that use it. Equations are drawn by MathJax, which the browser
 downloads, so they need an internet connection.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import html
 import importlib
 import inspect
@@ -47,6 +48,37 @@ NOTEBOOK_HEADER = """
 </style>
 <nav class="back"><a href="../pymap3d.html">PyMap3D documentation</a> ·
 <a href="{name}" download>Download this notebook</a>{data}</nav>
+"""
+
+FUNCTIONS = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which tutorial uses which function?</title>
+<style>
+  body {{ max-width: 1000px; margin: 0 auto; padding: 0 16px 48px; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fff; }}
+  a {{ color: #2a5db0; }}
+  nav {{ font-size: 14px; padding: 12px 0; }}
+  table {{ border-collapse: collapse; width: 100%; }}
+  th, td {{ text-align: left; vertical-align: top; padding: 5px 16px 5px 0; border-bottom: 1px solid #ddd; }}
+  th[colspan] {{ padding-top: 28px; }}
+  code {{ font-size: 14px; }}
+</style>
+</head>
+<body>
+<nav><a href="../pymap3d.html">PyMap3D documentation</a></nav>
+<h1>Which tutorial uses which function?</h1>
+<p>{used} of {total} functions and classes are in a tutorial. The names link to their documentation, which
+covers all of them. Many of the others are the inverse of one that is used, or the same for other axes.</p>
+<table>
+<thead><tr><th>Function</th><th>What it does</th><th>Tutorials</th></tr></thead>
+<tbody>
+{rows}
+</tbody>
+</table>
+</body>
+</html>
 """
 
 # some docstrings use the heading "Results", but numpydoc only recognizes "Returns"
@@ -107,14 +139,87 @@ def add_guide(name: str, module) -> None:
         module.__doc__ = f"{inspect.cleandoc(module.__doc__ or '')}\n\n{text}"
 
 
+def functions_used(notebook) -> set[tuple[str, str]]:
+    """Module and name of each PyMap3D function and class that the code of a notebook uses"""
+    code = "\n".join(c.source for c in notebook.cells if c.cell_type == "code")
+    nodes = list(ast.walk(ast.parse(code)))
+
+    # what each imported name stands for
+    names: dict[str, object] = {}
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name.split(".")[0] == "pymap3d":
+                    importlib.import_module(a.name)
+                    names[a.asname or "pymap3d"] = (
+                        importlib.import_module(a.name) if a.asname else pymap3d
+                    )
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "pymap3d":
+            module = importlib.import_module(str(node.module))
+            for a in node.names:
+                names[a.asname or a.name] = getattr(module, a.name)
+
+    def find(node):
+        if isinstance(node, ast.Name):
+            return names.get(node.id)
+        if isinstance(node, ast.Attribute):
+            return getattr(find(node.value), node.attr, None) if find(node.value) else None
+        return None
+
+    return {
+        (obj.__module__, obj.__name__)
+        for obj in map(find, nodes)
+        if (inspect.isfunction(obj) or inspect.isclass(obj))
+        and obj.__module__.startswith("pymap3d.")
+    }
+
+
+def make_function_table(output: Path, tutorials: dict[str, tuple[str, set]]) -> None:
+    """Write a page that links each function to the tutorials that use it"""
+    rows = []
+    total = used = 0
+    for name in public_modules()[1:]:
+        module = importlib.import_module(name)
+        short = name.rpartition(".")[2]
+        public = [
+            (n, obj)
+            for n, obj in vars(module).items()
+            if not n.startswith("_")
+            and (inspect.isfunction(obj) or inspect.isclass(obj))
+            and obj.__module__ == name
+            and n in getattr(module, "__all__", [n])
+        ]
+        if public:
+            rows.append(
+                f'<tr><th colspan="3"><a href="../pymap3d/{short}.html">{name}</a></th></tr>'
+            )
+        for n, obj in public:
+            links = [
+                f'<a href="{page}">{html.escape(title)}</a>'
+                for page, (title, uses) in tutorials.items()
+                if (name, n) in uses
+            ]
+            total += 1
+            used += bool(links)
+            doc = " ".join(inspect.cleandoc(obj.__doc__ or "").partition("\n\n")[0].split())
+            doc = html.escape(doc).replace("``", "")
+            rows.append(
+                f'<tr><td><a href="../pymap3d/{short}.html#{n}"><code>{n}</code></a></td>'
+                f"<td>{doc}</td><td>{', '.join(links) or '–'}</td></tr>"
+            )
+    page = FUNCTIONS.format(used=used, total=total, rows="\n".join(rows))
+    (output / "functions.html").write_text(page, encoding="utf-8")
+
+
 def make_tutorials(output: Path) -> int:
-    """Write each notebook as a page, and a copy to download"""
+    """Write each notebook as a page, a copy to download, and a table of the functions they use"""
     import nbformat
     from nbconvert import HTMLExporter
 
     output.mkdir(parents=True, exist_ok=True)
     exporter = HTMLExporter()
     files = sorted(NOTEBOOKS.glob("*.ipynb"))
+    tutorials = {}
     for file in files:
         text = file.read_text(encoding="utf-8")
         notebook = nbformat.reads(text, as_version=4)
@@ -127,6 +232,8 @@ def make_tutorials(output: Path) -> int:
             raise ValueError(f"{file.name}: no body in the page")
         (output / file.with_suffix(".html").name).write_text(page, encoding="utf-8")
         (output / file.name).write_text(text, encoding="utf-8")
+        tutorials[file.with_suffix(".html").name] = (title, functions_used(notebook))
+    make_function_table(output, tutorials)
     return len(files)
 
 
