@@ -345,6 +345,7 @@ quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
 quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
+point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
          aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
@@ -553,6 +554,29 @@ For directions relative to the nose of a vehicle instead of north:
 
 ```python
 az, el, srange = pm.geodetic2bodyaer(lat, lon, alt, lat0, lon0, h0, yaw, pitch, roll)
+```
+
+### Polygons
+
+Edges are geodesics. Polygons can contain a pole, cross the 180 degree meridian, and have holes:
+
+```python
+inside = pm.point_in_polygon(lat, lon, poly_lats, poly_lons)
+
+# ground distances along a path where it enters and leaves, and the positions of these
+start, stop = pm.path_in_polygon(lats, lons, poly_lats, poly_lons)
+lat, lon, azimuth = pm.path_points(lats, lons, start)
+
+# how near a path passes, and the nearest points
+dist, lat, lon, poly_lat, poly_lon = pm.path_polygon_distance(lats, lons, poly_lats, poly_lons)
+```
+
+An airspace also has a floor and a ceiling. Altitudes are above the ellipsoid:
+
+```python
+lat, lon, along, entering, alt = pm.path_polygon_crossings(
+    lats, lons, poly_lats, poly_lons, alts=alts, floor=2000, ceiling=4000
+)
 ```
 
 ### Uncertainty

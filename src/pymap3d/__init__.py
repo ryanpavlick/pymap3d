@@ -203,6 +203,12 @@ if TYPE_CHECKING:
         enu2aer_jacobian,
         geodetic2ecef_jacobian,
     )
+    from .polygons import (
+        path_in_polygon,
+        path_polygon_crossings,
+        path_polygon_distance,
+        point_in_polygon,
+    )
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
     from .encounters import closest_approach
@@ -267,6 +273,10 @@ _LAZY = {
     "scircle1": "tracks",
     "scircle2": "tracks",
     "track1": "tracks",
+    "point_in_polygon": "polygons",
+    "path_in_polygon": "polygons",
+    "path_polygon_crossings": "polygons",
+    "path_polygon_distance": "polygons",
     "geodetic2ecef_jacobian": "jacobian",
     "ecef2geodetic_jacobian": "jacobian",
     "aer2enu_jacobian": "jacobian",
@@ -315,6 +325,10 @@ __all__ = [
     "angle_difference",
     "azimuth2polar",
     "polar2azimuth",
+    "point_in_polygon",
+    "path_in_polygon",
+    "path_polygon_crossings",
+    "path_polygon_distance",
     "geodetic2ecef_jacobian",
     "ecef2geodetic_jacobian",
     "aer2enu_jacobian",

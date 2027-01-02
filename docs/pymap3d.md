@@ -11,6 +11,7 @@
 | `pymap3d.tracks` `pymap3d.paths` `pymap3d.crossings` `pymap3d.area` | tracks, circles, paths, crossings and areas |
 | `pymap3d.encounters` | when two moving objects are nearest to each other |
 | `pymap3d.angles` `pymap3d.text` | wrap and subtract angles, latitude and longitude as text |
+| `pymap3d.polygons` | points and paths inside a polygon or airspace, and distance to it |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
 | `pymap3d.camera` | directions that the pixels of a camera look in |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |

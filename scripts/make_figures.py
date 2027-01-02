@@ -36,6 +36,7 @@ from pymap3d.paths import (
     path_points,
     path_simplify,
 )
+from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polygon_distance
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
 from pymap3d.vincenty import track2, vdist
@@ -525,6 +526,63 @@ def simplify():
     return fig
 
 
+def airspace():
+    """A path through an airspace with a floor and a ceiling, from the side"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+    lats, lons, alts = [50] * 4, [7.5, 8.6, 9.5, 10.5], [1500, 5500, 5500, 500]
+    area = [49, 49, 51, 51], [8, 10, 10, 8]
+    limits = {"alts": alts, "floor": 2000, "ceiling": 4500}
+    length = path_length(lats, lons, alts=alts)[-1]
+    sides = path_polygon_crossings(lats, lons, *area, alts=alts)[2] / 1e3
+    ax.fill_between(sides, 2, 4.5, color=LIGHT, label="airspace", lw=0)
+    for i, (a, b) in enumerate([(0, length), *zip(*path_in_polygon(lats, lons, *area, **limits))]):
+        s = np.linspace(a, b, 200)
+        alt = path_points(lats, lons, s, alts=alts)[3]
+        color, label = ((BLUE, "path"), (ORANGE, "inside"), (ORANGE, ""))[i]
+        ax.plot(s / 1e3, alt / 1e3, color=color, lw=2 if i == 0 else 4, label=label)
+    along, entering, alt = path_polygon_crossings(lats, lons, *area, **limits)[2:]
+    ax.plot(along / 1e3, alt / 1e3, "o", color=INK, mec="white", ms=8)
+    for s, h, enters in zip(along, alt, entering):
+        ax.annotate(
+            "enters" if enters else "leaves",
+            (s / 1e3, h / 1e3),
+            (-9 if s < length / 2 else 9, 2),
+            textcoords="offset points",
+            ha="right" if s < length / 2 else "left",
+        )
+    ax.set(xlabel="distance along the path [km]", ylabel="altitude [km]", ylim=(0, 6.2))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
+def polygon():
+    """Parts of a path inside a polygon, and the distance of another path"""
+    fig, ax = plt.subplots(figsize=(6, 4.6))
+    outer = [48.8, 48.6, 50.0, 51.0, 50.4], [7.5, 11.5, 12.6, 10.0, 7.2]
+    hole = [49.5, 49.5, 50.1, 50.1], [9.3, 10.4, 10.4, 9.3]
+    for lats, lons in (outer, hole):
+        ax.fill(lons, lats, color="#eef4fc" if lats is outer[0] else "white")
+        ax.plot([*lons, lons[0]], [*lats, lats[0]], color=GRAY, lw=1.2)
+    poly = [*outer[0], np.nan, *hole[0]], [*outer[1], np.nan, *hole[1]]
+
+    path = [49.2, 49.9, 50.1], [6.3, 9.9, 13.8]
+    ax.plot(path[1], path[0], color=ORANGE, lw=1.5, label="path")
+    for i, (start, stop) in enumerate(zip(*path_in_polygon(*path, *poly))):
+        lat, lon, _ = path_points(*path, np.linspace(start, stop, 30))
+        ax.plot(lon, lat, color=BLUE, lw=3.5, label="" if i else "inside the polygon")
+    lat, lon, _, _ = path_polygon_crossings(*path, *poly)
+    ax.plot(lon, lat, "o", color=INK, ms=7, mec="white", label="crossings")
+
+    path = [51.3, 51.5], [10.6, 13.2]
+    ax.plot(path[1], path[0], color=ORANGE, lw=1.5)
+    dist, lat, lon, poly_lat, poly_lon = path_polygon_distance(*path, *poly)
+    ax.plot((lon, poly_lon), (lat, poly_lat), color=AQUA, label="shortest distance")
+    ax.text((lon + poly_lon) / 2 + 0.12, (lat + poly_lat) / 2 - 0.04, f"{dist / 1e3:.0f} km")
+    local_map(ax)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, columnspacing=1.2)
+    return fig
+
+
 def camera_terrain():
     """A line of sight, followed to the height of the terrain below the last point"""
     fig, ax = plt.subplots(figsize=(5.8, 3.2))
@@ -707,6 +765,8 @@ FIGURES = {
     "nearest": nearest,
     "path_coordinates": path_coordinates,
     "path_simplify": simplify,
+    "polygon": polygon,
+    "airspace": airspace,
     "camera_terrain": camera_terrain,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,

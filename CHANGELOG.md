@@ -42,6 +42,10 @@ Check these before upgrading from 3.2.0.
   `aer2ecef_state()`, `enu2aer_state()`, `aer2enu_state()`. The observer can move too, with `velocity0`.
 * Direction and distance of a target relative to the nose and wings of a vehicle: `geodetic2bodyaer()`,
   `ecef2bodyaer()`, and back: `bodyaer2geodetic()`, `bodyaer2ecef()`.
+* Polygons with geodesic edges, also over a pole or the 180 degree meridian: whether points are inside,
+  `point_in_polygon()`; where a path enters and leaves, `path_polygon_crossings()`, `path_in_polygon()`;
+  and how near it passes, `path_polygon_distance()`. Where a path with altitude enters and leaves an
+  airspace, with `floor` and `ceiling`.
 * Partial derivatives of conversions, for filters, least squares and uncertainty:
   `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
   `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
