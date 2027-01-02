@@ -585,6 +585,31 @@ def polygon():
     return fig
 
 
+def camera_terrain():
+    """A line of sight, followed to the height of the terrain below the last point"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+
+    def terrain(x):
+        return 40 + 0.33 * x + 25 * np.sin(x / 130)
+
+    east = np.linspace(0, 2000, 300)
+    ax.fill_between(east, 0, terrain(east), color=LIGHT, lw=0, label="terrain")
+    top, slope = 1100, np.tan(np.radians(35))
+    ax.plot((0, top / slope), (top, 0), color=BLUE, label="line of sight")
+    height = 0.0
+    for i in range(3):
+        x = (top - height) / slope
+        new = terrain(x)
+        ax.plot((x, x), (height, new), ":", color=INK, lw=1.3)
+        ax.plot(x, height, "o", color=ORANGE, mec="white", ms=9, label="" if i else "tries")
+        ax.annotate(str(i + 1), (x, height), (-12, -11), textcoords="offset points")
+        height = new
+    ax.plot(0, top, "s", color=INK, ms=9, label="camera")
+    ax.set(xlabel="distance [m]", ylabel="altitude [m]", xlim=(-60, 1800), ylim=(-60, 1200))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4)
+    return fig
+
+
 def triangulation():
     """Lines of sight from three places, seen from above"""
     fig, ax = plt.subplots(figsize=(5.8, 4.4))
@@ -811,6 +836,7 @@ FIGURES = {
     "path_simplify": simplify,
     "polygon": polygon,
     "airspace": airspace,
+    "camera_terrain": camera_terrain,
     "triangulation": triangulation,
     "resection": resection_circles,
     "orbit_axes": orbit_axes,

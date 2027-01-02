@@ -14,6 +14,7 @@
 | `pymap3d.angles` `pymap3d.text` | wrap and subtract angles, latitude and longitude as text |
 | `pymap3d.polygons` | points and paths inside a polygon or airspace, and distance to it |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
+| `pymap3d.camera` | directions that the pixels of a camera look in |
 | `pymap3d.signals` | distance that a signal from a satellite travels while the Earth turns |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
 | `pymap3d.triangulation` | position from directions measured at two or more places, or to three or more landmarks |
