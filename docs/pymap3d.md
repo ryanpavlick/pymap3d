@@ -20,8 +20,10 @@
 | `pymap3d.triangulation` | position from directions measured at two or more places, or to three or more landmarks |
 | `pymap3d.trilateration` | position from distances, or from arrival times of a signal |
 | `pymap3d.utm` | UTM map coordinates, without a compiled dependency |
+| `pymap3d.navigation` | rotation of north, east, down axes, for inertial navigation |
 | `pymap3d.gpstime` | GPS week and time of week, to and from UTC |
 | `pymap3d.itrf` | versions of ITRF and WGS84, motion of plates |
+| `pymap3d.gravity` | normal gravity, geopotential altitude |
 | `pymap3d.covariance` `pymap3d.jacobian` | uncertainty, dilution of precision, partial derivatives |
 
 Most functions are available directly, such as `pymap3d.geodetic2ecef()`. Some are only in their

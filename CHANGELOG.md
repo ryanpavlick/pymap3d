@@ -53,9 +53,13 @@ Check these before upgrading from 3.2.0.
   (TDOA, and pseudoranges of satellite navigation): `trilaterate()`. Give `alt` for targets of known altitude.
 * UTM coordinates in pure Python, for programs that don't want a compiled dependency: `geodetic2utm()`,
   `utm2geodetic()`, `utm_zone()`.
+* Rotation of north, east, down axes with the Earth and with the motion of a vehicle, for inertial
+  navigation: `earth_rate()`, `transport_rate()`.
 * GPS week and time of week to and from UTC: `utc2gps()`, `gps2utc()`.
 * Versions of ITRF and WGS84, such as ITRF2014 and WGS84 (G2139), at any date: `itrf2itrf()`, and the
   velocity of points on 13 plates: `plate_velocity()`.
+* Normal gravity at any altitude: `normal_gravity()`, and geopotential altitude: `altitude2geopotential()`,
+  `geopotential2altitude()`.
 * Partial derivatives of conversions, for filters, least squares and uncertainty:
   `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
   `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.

@@ -17,6 +17,9 @@ ECEF = ([6e6, 1e6], [1e6, 6e6], [2e6, -2e6])
 @pytest.mark.parametrize(
     "func, columns",
     [
+        (pm.normal_gravity, ([0, 45, 90], [0, 1000, 20000])),
+        (pm.altitude2geopotential, ([0, 45, 90], [100, 1000, 20000])),
+        (pm.geopotential2altitude, ([0, 45, 90], [100, 1000, 20000])),
         (lambda x, y: pm.pixel2camera(x, y, *CAMERA), ([0, 700, 1919], [0, 300, 1079])),
         (lambda x, y, z: pm.camera2pixel(x, y, z, *CAMERA), ([0, 1, 2], [1, -1, 0], [5, 6, 7])),
         (FRAME.local2geodetic, ([1, 2, 3], [4, 5, 6], [7, 8, 9])),

@@ -385,8 +385,10 @@ ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
 point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
 triangulate resection trilaterate
 geodetic2utm utm2geodetic utm_zone
+earth_rate transport_rate
 utc2gps gps2utc
 itrf2itrf plate_velocity
+normal_gravity altitude2geopotential geopotential2altitude
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
          aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
@@ -682,6 +684,15 @@ time = pm.gps2utc(week, tow)
 
 Leap seconds are from a built-in table. Give `leap_seconds` if a newer one isn't in it yet.
 
+### Inertial navigation
+
+How north, east, down axes turn with the Earth, and with the motion of a vehicle, in degrees/second:
+
+```python
+north, east, down = pm.earth_rate(lat)
+north, east, down = pm.transport_rate(lat, alt, v_north, v_east)
+```
+
 ### Versions of ITRF and WGS84
 
 ECEF coordinates differ by centimeters between versions of ITRF and WGS84, and points on the ground move
@@ -690,6 +701,13 @@ with the plates of the Earth:
 ```python
 x, y, z = pm.itrf2itrf(x, y, z, "ITRF2014", "WGS84 (G2296)", 2026.5)
 vx, vy, vz = pm.plate_velocity(x, y, z, "North America")  # meters per year
+```
+
+### Gravity
+
+```python
+g = pm.normal_gravity(lat, alt)
+geopotential_altitude = pm.altitude2geopotential(lat, alt)
 ```
 
 ### Uncertainty

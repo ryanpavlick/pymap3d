@@ -196,6 +196,7 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .gravity import altitude2geopotential, geopotential2altitude, normal_gravity
     from .itrf import itrf2itrf, plate_velocity
     from .jacobian import (
         aer2ecef_jacobian,
@@ -214,6 +215,7 @@ if TYPE_CHECKING:
     from .triangulation import resection, triangulate
     from .trilateration import trilaterate
     from .utm import geodetic2utm, utm2geodetic, utm_zone
+    from .navigation import earth_rate, transport_rate
     from .gpstime import gps2utc, utc2gps
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
@@ -288,6 +290,8 @@ _LAZY = {
     "geodetic2utm": "utm",
     "utm2geodetic": "utm",
     "utm_zone": "utm",
+    "earth_rate": "navigation",
+    "transport_rate": "navigation",
     "utc2gps": "gpstime",
     "gps2utc": "gpstime",
     "point_in_polygon": "polygons",
@@ -296,6 +300,9 @@ _LAZY = {
     "path_polygon_distance": "polygons",
     "itrf2itrf": "itrf",
     "plate_velocity": "itrf",
+    "normal_gravity": "gravity",
+    "altitude2geopotential": "gravity",
+    "geopotential2altitude": "gravity",
     "geodetic2ecef_jacobian": "jacobian",
     "ecef2geodetic_jacobian": "jacobian",
     "aer2enu_jacobian": "jacobian",
@@ -334,6 +341,8 @@ __all__ = [
     "geodetic2utm",
     "utm2geodetic",
     "utm_zone",
+    "earth_rate",
+    "transport_rate",
     "utc2gps",
     "gps2utc",
     "signal_path",
@@ -360,6 +369,9 @@ __all__ = [
     "path_polygon_distance",
     "itrf2itrf",
     "plate_velocity",
+    "normal_gravity",
+    "altitude2geopotential",
+    "geopotential2altitude",
     "geodetic2ecef_jacobian",
     "ecef2geodetic_jacobian",
     "aer2enu_jacobian",
