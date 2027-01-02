@@ -1,7 +1,7 @@
 """
 Make the sample data of the notebooks in Examples/notebooks/data from public files of NOAA and the USGS
 
-    pip install arm_pyart rasterio
+    pip install arm_pyart eccodes netcdf4 rasterio xarray
     python scripts/make_notebook_data.py
 
 The samples are in the repository, so this is needed only to change them.
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import tempfile
-from urllib.request import urlretrieve
+from urllib.request import Request, urlopen, urlretrieve
 
 import numpy as np
 
@@ -21,6 +21,7 @@ TERRAIN = (
     "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n37w113/"
     "USGS_1_n37w113.tif"
 )
+WEATHER = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20260701/12/atmos/gfs.t12z.pgrb2.1p00.f000"
 
 
 def radar() -> None:
@@ -76,7 +77,42 @@ def terrain() -> None:
         out.scales = (0.1,)
 
 
+def weather() -> None:
+    """Temperature and height of the 500 hPa level of a global weather model, in steps of 0.1 K and 1 m"""
+    import eccodes
+    import xarray as xr
+
+    with urlopen(WEATHER + ".idx") as response:
+        index = [line.split(":") for line in response.read().decode().splitlines()]
+
+    fields = {}
+    for name, variable, level, units, long_name in (
+        ("t2m", "TMP", "2 m above ground", "K", "air temperature 2 m above ground"),
+        ("z500", "HGT", "500 mb", "gpm", "geopotential height of the 500 hPa level"),
+    ):
+        i = next(i for i, line in enumerate(index) if line[3:5] == [variable, level])
+        part = Request(
+            WEATHER, headers={"Range": f"bytes={index[i][1]}-{int(index[i + 1][1]) - 1}"}
+        )
+        with urlopen(part) as response:
+            message = eccodes.codes_new_from_message(response.read())
+        # from north to south, and from 0 to 359 degrees east
+        values = eccodes.codes_get_values(message).reshape(181, 360)
+        values = np.roll(values[::-1], 180, axis=1).astype("float32")
+        fields[name] = (("lat", "lon"), values, {"units": units, "long_name": long_name})
+
+    data = xr.Dataset(
+        fields,
+        coords={"lat": np.arange(-90.0, 91), "lon": np.arange(-180.0, 180)},
+        attrs={"source": "NOAA GFS analysis", "time": "2026-07-01T12:00Z"},
+    )
+    packed = {"dtype": "int16", "zlib": True, "complevel": 9, "shuffle": True, "_FillValue": -32768}
+    encoding = {"t2m": {**packed, "scale_factor": 0.1}, "z500": {**packed, "scale_factor": 1.0}}
+    data.to_netcdf(DATA / "weather.nc", encoding=encoding)
+
+
 if __name__ == "__main__":
     DATA.mkdir(parents=True, exist_ok=True)
     radar()
     terrain()
+    weather()

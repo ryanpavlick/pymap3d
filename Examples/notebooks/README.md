@@ -13,6 +13,14 @@ GitHub shows them with their results, so there is no need to install anything to
 | [Local site](06_local_site.ipynb) | Connect the plan of a building site with GPS | Shapely, GeoPandas |
 | [GPS and motion sensors](07_gps_inertial.ipynb) | Follow a car through a tunnel with a Kalman filter | FilterPy, SciPy, pandas |
 | [Laser scan](08_laser_scan.ipynb) | Line up a scan with surveyed targets, and save it in UTM | laspy, pyproj, Open3D |
+| [Fireball](09_fireball.ipynb) | Find the path of a meteor from two cameras, and where it came from | SciPy, Astropy |
+| [Satellite camera](10_satellite_camera.ipynb) | Find what a satellite sees, and turn it to a target | sgp4, SciPy, Cartopy |
+| [Ship](11_ship.ipynb) | Plan a voyage around a protected area, and find a position from landmarks | Cartopy, Folium |
+| [Moving ground](12_moving_ground.ipynb) | Compare GPS stations from different years and reference frames | pyproj, pandas, Cartopy |
+| [Two radars](13_two_radars.ipynb) | Track an aircraft with a Kalman filter that uses angles and distances | FilterPy, pandas |
+| [Rocket](14_rocket.ipynb) | Simulate a launch, and see what the rotation of the Earth does | SciPy |
+| [Reflections](15_reflections.ipynb) | Find where GPS signals bounce off the sea and pass through the air | sgp4, xarray, Cartopy |
+| [Global average](16_global_average.ipynb) | Average a weather map with the true area of each cell | xarray, Cartopy |
 
 ## Run them
 
@@ -23,7 +31,8 @@ pip install . -r Examples/notebooks/requirements.txt jupyterlab
 jupyter lab Examples/notebooks
 ```
 
-Maps download coastlines from [Natural Earth](https://www.naturalearthdata.com) when they are first drawn.
+Maps download coastlines from [Natural Earth](https://www.naturalearthdata.com) when they are first drawn. The map to zoom in to, in the ship notebook, gets its background from
+[OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 ## Data
 
@@ -33,3 +42,5 @@ Most data are simulated. The others are small parts of public domain files of th
 * `data/radar.nc`: [NEXRAD](https://registry.opendata.aws/noaa-nexrad/) weather radar KVNX, 20 May 2011 10:36 UTC, from NOAA
 * `data/terrain.tif`: [3D Elevation Program](https://www.usgs.gov/3d-elevation-program), part of the Grand Canyon, from the
   U.S. Geological Survey
+* `data/weather.nc`: [Global Forecast System](https://registry.opendata.aws/noaa-gfs-bdp-pds/), analysis of 1 July 2026 12:00 UTC,
+  from NOAA

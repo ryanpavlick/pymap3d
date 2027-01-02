@@ -12,6 +12,14 @@ Each does a whole task, together with other packages.
 | [A building site in local coordinates](tutorials/06_local_site.html) | Shapely, GeoPandas |
 | [Combine GPS with motion sensors](tutorials/07_gps_inertial.html) | FilterPy, SciPy, pandas |
 | [Line up a laser scan with the real world](tutorials/08_laser_scan.html) | laspy, pyproj, Open3D |
+| [Track down a fireball](tutorials/09_fireball.html) | SciPy, Astropy |
+| [Point a satellite's camera](tutorials/10_satellite_camera.html) | sgp4, SciPy, Cartopy |
+| [Navigate a ship across the Atlantic](tutorials/11_ship.html) | Cartopy, Folium |
+| [Ground that moves](tutorials/12_moving_ground.html) | pyproj, pandas, Cartopy |
+| [Track an aircraft with two radars](tutorials/13_two_radars.html) | FilterPy, pandas |
+| [Launch a rocket](tutorials/14_rocket.html) | SciPy |
+| [GPS signals that bounce off the sea](tutorials/15_reflections.html) | sgp4, xarray, Cartopy |
+| [Average a global weather map](tutorials/16_global_average.html) | xarray, Cartopy |
 
 ## Where to find things
 

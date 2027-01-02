@@ -55,7 +55,7 @@ Check these before upgrading from 3.2.0.
   `utm2geodetic()`, `utm_zone()`.
 * Rotation of north, east, down axes with the Earth and with the motion of a vehicle, for inertial
   navigation: `earth_rate()`, `transport_rate()`.
-* Eight tutorial notebooks in `Examples/notebooks`, which combine PyMap3D with other packages.
+* Sixteen tutorial notebooks in `Examples/notebooks`, which combine PyMap3D with other packages.
 * GPS week and time of week to and from UTC: `utc2gps()`, `gps2utc()`.
 * Versions of ITRF and WGS84, such as ITRF2014 and WGS84 (G2139), at any date: `itrf2itrf()`, and the
   velocity of points on 13 plates: `plate_velocity()`.
