@@ -12,7 +12,7 @@
 | `pymap3d.angles` `pymap3d.text` | wrap and subtract angles, latitude and longitude as text |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
-| `pymap3d.covariance` | uncertainty, dilution of precision |
+| `pymap3d.covariance` `pymap3d.jacobian` | uncertainty, dilution of precision, partial derivatives |
 
 Most functions are available directly, such as `pymap3d.geodetic2ecef()`. Some are only in their
 module, such as `pymap3d.los.lookAtSpheroid()`.

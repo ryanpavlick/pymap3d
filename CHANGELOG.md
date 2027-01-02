@@ -42,6 +42,9 @@ Check these before upgrading from 3.2.0.
   `aer2ecef_state()`, `enu2aer_state()`, `aer2enu_state()`. The observer can move too, with `velocity0`.
 * Direction and distance of a target relative to the nose and wings of a vehicle: `geodetic2bodyaer()`,
   `ecef2bodyaer()`, and back: `bodyaer2geodetic()`, `bodyaer2ecef()`.
+* Partial derivatives of conversions, for filters, least squares and uncertainty:
+  `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
+  `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.

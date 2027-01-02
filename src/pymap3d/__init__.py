@@ -188,6 +188,14 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .jacobian import (
+        aer2ecef_jacobian,
+        aer2enu_jacobian,
+        ecef2aer_jacobian,
+        ecef2geodetic_jacobian,
+        enu2aer_jacobian,
+        geodetic2ecef_jacobian,
+    )
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .text import geodetic2text, text2geodetic
     from .refraction import apparent_elevation, true_elevation
@@ -244,6 +252,12 @@ _LAZY = {
     "scircle1": "tracks",
     "scircle2": "tracks",
     "track1": "tracks",
+    "geodetic2ecef_jacobian": "jacobian",
+    "ecef2geodetic_jacobian": "jacobian",
+    "aer2enu_jacobian": "jacobian",
+    "enu2aer_jacobian": "jacobian",
+    "aer2ecef_jacobian": "jacobian",
+    "ecef2aer_jacobian": "jacobian",
 }
 
 __all__ = [
@@ -280,6 +294,12 @@ __all__ = [
     "angle_difference",
     "azimuth2polar",
     "polar2azimuth",
+    "geodetic2ecef_jacobian",
+    "ecef2geodetic_jacobian",
+    "aer2enu_jacobian",
+    "enu2aer_jacobian",
+    "aer2ecef_jacobian",
+    "ecef2aer_jacobian",
     "ecef2lvlh_matrix",
     "lvlh2ecef_matrix",
     "ecef2vnb_matrix",

@@ -290,6 +290,8 @@ quaternion_multiply quaternion_divide quaternion_conjugate quaternion_inverse
 quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
+geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
+         aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
 Geoid
 body_matrix body2enu_matrix body2ned_matrix body2nwu_matrix body2sez_matrix
@@ -504,6 +506,13 @@ or get it from the standard deviations of azimuth, elevation and slant range:
 ```python
 cov_enu = pm.aer2enu_covariance(az, el, srange, sigma_az, sigma_el, sigma_range)
 cov_ecef = pm.rotate_covariance(cov_enu, pm.enu2ecef_matrix(lat0, lon0))
+```
+
+Partial derivatives convert it between coordinates that aren't a rotation apart, such as ECEF to latitude,
+longitude and altitude. They are also what Kalman filters and least squares need:
+
+```python
+cov_geodetic = pm.rotate_covariance(cov_ecef, pm.ecef2geodetic_jacobian(x, y, z))
 ```
 
 Dilution of precision of a satellite navigation receiver, from the azimuth and elevation of each
