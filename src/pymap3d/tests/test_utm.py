@@ -93,6 +93,8 @@ def test_wrong():
     with pytest.raises(TypeError, match="north"):
         pm.utm2geodetic(5e5, 0, 31, "S")
     with pytest.raises(TypeError, match="zone"):
+        pm.utm2geodetic(5e5, 0, None)
+    with pytest.raises(TypeError, match="zone"):
         pm.utm2geodetic(5e5, 0, "31N")
 
 

@@ -105,3 +105,16 @@ def test_astropy():
     week, tow = pm.utc2gps(times)
     assert week * 604800.0 + tow == approx(time.Time(times, scale="utc").gps, abs=2e-6)
     assert (np.array(pm.gps2utc(week, tow)) == np.array(times, dtype="datetime64[us]")).all()
+
+
+def test_wrong():
+    with pytest.raises(ValueError, match="whole"):
+        pm.gps2utc(2300.5, 0)
+    with pytest.raises(TypeError, match="time"):
+        pm.utc2gps(1.5e9)
+    with pytest.raises(TypeError, match="one number"):
+        pm.utc2gps(datetime(2020, 1, 1), leap_seconds=[18, 19])
+
+    pytest.importorskip("numpy")
+    with pytest.raises(ValueError, match="whole"):
+        pm.gps2utc([2300, 2300.5], 0)

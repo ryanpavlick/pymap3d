@@ -45,6 +45,9 @@ def str2dt(time):
     if hasattr(time, "to_numpy"):
         time = time.to_numpy()
 
+    if not hasattr(time, "dtype"):
+        raise TypeError(f"expected a time, but got {time!r}")
+
     # 0-D array to scalar
     if getattr(time, "shape", None) == ():
         time = time[()]

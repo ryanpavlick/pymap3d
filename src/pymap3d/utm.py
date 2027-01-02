@@ -124,7 +124,9 @@ def geodetic2utm(
         True for the grid of the northern hemisphere. The northing of the southern one is greater by
         10,000,000 meters.
 
-    The error is less than a micrometer within 30 degrees of longitude of the middle of the zone.
+    For ellipsoids of the Earth, the error is less than a micrometer within 30 degrees of longitude of the
+    middle of the zone. It grows with flattening: to about a millimeter for Jupiter and centimeters for
+    Saturn.
     Coordinates are NaN more than 60 degrees from it.
 
     UTM is meant for latitudes from 80 degrees south to 84 degrees north. Near the poles, maps use UPS
@@ -219,7 +221,7 @@ def utm2geodetic(
       Geodesy 85, 475-485. https://doi.org/10.1007/s00190-011-0445-3
     """
 
-    if isinstance(north, str) or isinstance(zone, str):
+    if isinstance(north, str) or isinstance(zone, str) or zone is None or north is None:
         raise TypeError("zone is a number, and north is True or False")
     easting, northing, zone, north = doubles(easting, northing, zone, north)
     _check_zone(zone)

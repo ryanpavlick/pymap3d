@@ -54,6 +54,7 @@ def utc2gps(time: TimesLike, leap_seconds: float | None = None) -> tuple:
     * IERS. List of leap seconds. https://hpiers.obspm.fr/iers/bul/bulc/ntp/leap-seconds.list
     """
 
+    _check_leap_seconds(leap_seconds)
     times = times2array(time)
     if times is None:
         t = str2dt(time)
@@ -115,6 +116,11 @@ def gps2utc(week: Any, tow: FloatLike, leap_seconds: float | None = None) -> Any
     """
 
     week, tow = sequence2array(week, tow)
+    _check_leap_seconds(leap_seconds)
+    # NaN isn't equal to itself
+    part = (week % 1 != 0) & (week == week)
+    if part.any() if hasattr(part, "any") else part:
+        raise ValueError("week must be a whole number")
 
     if not getattr(week, "shape", ()) and not getattr(tow, "shape", ()):
         gps = _EPOCH + timedelta(seconds=int(week) * _WEEK) + timedelta(seconds=float(tow))
@@ -141,6 +147,11 @@ def gps2utc(week: Any, tow: FloatLike, leap_seconds: float | None = None) -> Any
     return numpy.where(
         missing, numpy.datetime64("NaT"), gps - numpy.asarray(less, "timedelta64[us]")
     )
+
+
+def _check_leap_seconds(value: Any) -> None:
+    if getattr(value, "shape", ()) or isinstance(value, (list, tuple)):
+        raise TypeError("leap_seconds must be one number")
 
 
 def _datetime64(time: datetime):
