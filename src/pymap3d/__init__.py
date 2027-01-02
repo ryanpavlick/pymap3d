@@ -171,6 +171,7 @@ if TYPE_CHECKING:
     from .covariance import aer2enu_covariance, dop, rotate_covariance
     from .crossings import gcxgc, gcxsc, scxsc
     from .geoid import Geoid
+    from .localframe import LocalFrame
     from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
     from .paths import (
@@ -211,6 +212,7 @@ if TYPE_CHECKING:
     )
     from .triangulation import resection, triangulate
     from .trilateration import trilaterate
+    from .utm import geodetic2utm, utm2geodetic, utm_zone
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
     from .encounters import closest_approach
@@ -234,6 +236,7 @@ _LAZY = {
     "gcxsc": "crossings",
     "scxsc": "crossings",
     "Geoid": "geoid",
+    "LocalFrame": "localframe",
     "horizon": "los",
     "line_of_sight": "los",
     "ray_intersection": "los",
@@ -280,6 +283,9 @@ _LAZY = {
     "track1": "tracks",
     "triangulate": "triangulation",
     "trilaterate": "trilateration",
+    "geodetic2utm": "utm",
+    "utm2geodetic": "utm",
+    "utm_zone": "utm",
     "point_in_polygon": "polygons",
     "path_in_polygon": "polygons",
     "path_polygon_crossings": "polygons",
@@ -319,6 +325,9 @@ __all__ = [
     "closest_approach",
     "resection",
     "trilaterate",
+    "geodetic2utm",
+    "utm2geodetic",
+    "utm_zone",
     "signal_path",
     "geodetic2text",
     "text2geodetic",
@@ -330,6 +339,7 @@ __all__ = [
     "path_simplify",
     "geodetic2path",
     "path2geodetic",
+    "LocalFrame",
     "wrap180",
     "wrap360",
     "angle_difference",

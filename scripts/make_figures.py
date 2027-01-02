@@ -42,6 +42,7 @@ from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
 from pymap3d.triangulation import resection, triangulate
 from pymap3d.trilateration import trilaterate
+from pymap3d.utm import utm2geodetic
 from pymap3d.vincenty import track2, vdist
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -707,6 +708,25 @@ def trilateration():
     return fig
 
 
+def utm_grid():
+    """Lines of the grid of a zone, on a map with straight meridians and parallels"""
+    fig, ax = plt.subplots(figsize=(5.2, 5.2))
+    for i, easting in enumerate(range(100000, 1000000, 100000)):
+        lat, lon = utm2geodetic(easting, np.linspace(6.2e6, 7.5e6, 100), 32)
+        ax.plot(lon, lat, color=BLUE, lw=1.3, label="" if i else "UTM grid, every 100 km")
+    for northing in range(6200000, 7600000, 100000):
+        lat, lon = utm2geodetic(np.linspace(1e5, 9e5, 100), northing, 32)
+        ax.plot(lon, lat, color=BLUE, lw=1.3)
+    for i, edge in enumerate((6, 12)):
+        ax.axvline(edge, color=INK, lw=1.5, label="" if i else "edge of zone 32")
+    ax.axvline(9, color=ORANGE, lw=1.5, ls="--", label="middle of the zone")
+    ax.set(xlabel="longitude [degrees]", ylabel="latitude [degrees]", xlim=(5, 13), ylim=(58, 66))
+    ax.set_aspect(1 / np.cos(np.radians(62)))
+    ax.grid(False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3, columnspacing=1.2)
+    return fig
+
+
 def orbit_axes():
     """LVLH and VNB axes on an eccentric orbit, in the plane of the orbit"""
     fig, ax = drawing(5.6, 4.4)
@@ -870,6 +890,7 @@ FIGURES = {
     "triangulation": triangulation,
     "resection": resection_circles,
     "trilateration": trilateration,
+    "utm": utm_grid,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,
     "sky": sky,

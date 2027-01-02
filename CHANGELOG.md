@@ -51,6 +51,8 @@ Check these before upgrading from 3.2.0.
   `resection()`.
 * Position from distances to three or more stations, or from arrival times of a signal at four or more
   (TDOA, and pseudoranges of satellite navigation): `trilaterate()`. Give `alt` for targets of known altitude.
+* UTM coordinates in pure Python, for programs that don't want a compiled dependency: `geodetic2utm()`,
+  `utm2geodetic()`, `utm_zone()`.
 * Partial derivatives of conversions, for filters, least squares and uncertainty:
   `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
   `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
@@ -95,6 +97,9 @@ Check these before upgrading from 3.2.0.
 * When two moving objects are nearest to each other, and how near: `closest_approach()`.
 * Latitude and longitude from and to text in degrees, minutes and seconds: `text2geodetic()`,
   `geodetic2text()`.
+* Local coordinates with a fixed origin and azimuth: `LocalFrame`, also found from points that are known
+  in both local and geodetic coordinates: `LocalFrame.fit()`. The scale can be found too, such as for a 3D
+  model made from photos.
 * Wrap and subtract angles, and convert azimuths to angles counterclockwise from east: `wrap180()`,
   `wrap360()`, `angle_difference()`, `azimuth2polar()`, `polar2azimuth()`.
 * Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:

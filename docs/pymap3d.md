@@ -3,6 +3,7 @@
 | Module | What it is for |
 |---|---|
 | `pymap3d.aer` `pymap3d.enu` `pymap3d.ned` `pymap3d.nwu` `pymap3d.sez` `pymap3d.dca` | directions and positions as seen by an observer |
+| `pymap3d.localframe` | positions on a local map with one origin |
 | `pymap3d.rates` | rates of azimuth, elevation and range, from velocity |
 | `pymap3d.ecef` `pymap3d.spherical` `pymap3d.nvector` | positions relative to the Earth |
 | `pymap3d.eci` `pymap3d.azelradec` `pymap3d.sidereal` | positions and directions relative to the stars |
@@ -18,6 +19,7 @@
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
 | `pymap3d.triangulation` | position from directions measured at two or more places, or to three or more landmarks |
 | `pymap3d.trilateration` | position from distances, or from arrival times of a signal |
+| `pymap3d.utm` | UTM map coordinates, without a compiled dependency |
 | `pymap3d.covariance` `pymap3d.jacobian` | uncertainty, dilution of precision, partial derivatives |
 
 Most functions are available directly, such as `pymap3d.geodetic2ecef()`. Some are only in their

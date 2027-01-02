@@ -9,7 +9,9 @@ import pymap3d as pm
 np = pytest.importorskip("numpy")
 
 CAMERA = (1000, 1100, 959.5, 539.5, (-0.28, 0.09, 0.001, -0.0005, -0.01))
+FRAME = pm.LocalFrame(42, -82, 100, 30)
 PATH = ([42, 42.5, 43.5], [-82, -81, -80])
+ECEF = ([6e6, 1e6], [1e6, 6e6], [2e6, -2e6])
 
 
 @pytest.mark.parametrize(
@@ -17,6 +19,10 @@ PATH = ([42, 42.5, 43.5], [-82, -81, -80])
     [
         (lambda x, y: pm.pixel2camera(x, y, *CAMERA), ([0, 700, 1919], [0, 300, 1079])),
         (lambda x, y, z: pm.camera2pixel(x, y, z, *CAMERA), ([0, 1, 2], [1, -1, 0], [5, 6, 7])),
+        (FRAME.local2geodetic, ([1, 2, 3], [4, 5, 6], [7, 8, 9])),
+        (FRAME.local2ecef, ([1, 2, 3], [4, 5, 6], [7, 8, 9])),
+        (FRAME.geodetic2local, ([42, 43], [-82, -81], [100, 200])),
+        (FRAME.ecef2local, ECEF),
         (
             lambda la, lo, h: pm.path_nearest(la, lo, *PATH, alt0=h, alts=[0, 9000, 1000]),
             ([42, 43], [-81, -80], [2000, 3000]),

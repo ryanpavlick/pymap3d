@@ -287,6 +287,30 @@ lat, lon = pm.scxsc(40, -75, 300e3, 42, -70, 400e3)  # 300 km from one, and 400 
 ```
 
 Each gives two latitudes and two longitudes, which are NaN if they don't meet.
+
+### Local maps
+
+A map of a site or a robot has one origin, which is given once:
+
+```python
+site = pm.LocalFrame(42, -82, 200)  # x is east, y is north, z is up
+x, y, z = site.geodetic2local(lat, lon, alt)
+lat, lon, alt = site.local2geodetic(x, y, z)
+
+site = pm.LocalFrame(42, -82, 200, azimuth=30)  # y points 30 degrees clockwise from north
+site = pm.LocalFrame(42, -82, 200, matrix=pm.body2enu_matrix(0, 0, 0))  # north, east, down
+```
+
+If the origin isn't known, find it from points that are known in both, such as the track of a robot on
+its own map and from GPS:
+
+```python
+site, miss = pm.LocalFrame.fit(x, y, z, lat, lon, alt)
+site.lat0, site.lon0, site.h0, site.azimuth
+```
+
+`miss` is the distance in meters by which each point disagrees.
+
 ### Angles
 
 ```python
@@ -360,6 +384,7 @@ ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
 point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
 triangulate resection trilaterate
+geodetic2utm utm2geodetic utm_zone
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
          aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
@@ -374,6 +399,7 @@ signal_path
 path_length path_points path_nearest path_simplify geodetic2path path2geodetic
 closest_approach
 geodetic2text text2geodetic
+LocalFrame
 wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
 ecef2lvlh_matrix lvlh2ecef_matrix
 ecef2vnb_matrix vnb2ecef_matrix
@@ -632,6 +658,18 @@ tell it well:
 ```python
 lat, lon, alt, _, miss = pm.trilaterate(site_lats, site_lons, site_alts, distances, alt=250)
 ```
+
+### UTM
+
+In pure Python, so that UTM alone doesn't need a compiled dependency such as PROJ. NumPy is optional:
+
+```python
+easting, northing, zone, north = pm.geodetic2utm(lat, lon)
+lat, lon = pm.utm2geodetic(easting, northing, zone, north)
+```
+
+For other projections, national grids and datums, use [pyproj](https://pyproj4.github.io/pyproj/). Results
+for UTM are the same.
 
 ### Uncertainty
 
