@@ -7859,6 +7859,7 @@ a.anchor-link {
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pymap3d</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pm</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pymap3d.haversine</span><span class="w"> </span><span class="kn">import</span> <span class="n">anglesep</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pymap3d.sidereal</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime2sidereal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sgp4.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Satrec</span><span class="p">,</span> <span class="n">jday</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">skyfield.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">EarthSatellite</span><span class="p">,</span> <span class="n">load</span><span class="p">,</span> <span class="n">wgs84</span>
 
@@ -7916,7 +7917,7 @@ a.anchor-link {
 <h2 id="From-the-orbit-to-the-ground">From the orbit to the ground<a class="anchor-link" href="#From-the-orbit-to-the-ground">¶</a></h2><p><code>teme2ecef_state()</code> takes all times at once. It also subtracts the rotation of the Earth from the velocity, which the shift of
 the radio signal needs.</p>
 <p>The Earth doesn't turn quite evenly. <code>delta_ut1</code> is how far it is ahead of or behind the clock, here -0.17 seconds. Without it, positions
-are wrong by up to 80 meters.</p>
+are wrong by up to 80 meters. If Astropy is installed, PyMap3D uses it, and Astropy finds this number itself. <code>force_non_astropy=True</code> uses PyMap3D's own code.</p>
 </div>
 </div>
 </div>
@@ -7928,7 +7929,7 @@ are wrong by up to 80 meters.</p>
 <div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="n">ecef</span> <span class="o">=</span> <span class="n">pm</span><span class="o">.</span><span class="n">teme2ecef_state</span><span class="p">(</span><span class="o">*</span><span class="n">teme</span><span class="p">,</span> <span class="n">time</span><span class="p">,</span> <span class="n">delta_ut1</span><span class="o">=-</span><span class="mf">0.17</span><span class="p">)</span>
+<div class="highlight hl-python"><pre><span></span><span class="n">ecef</span> <span class="o">=</span> <span class="n">pm</span><span class="o">.</span><span class="n">teme2ecef_state</span><span class="p">(</span><span class="o">*</span><span class="n">teme</span><span class="p">,</span> <span class="n">time</span><span class="p">,</span> <span class="n">delta_ut1</span><span class="o">=-</span><span class="mf">0.17</span><span class="p">,</span> <span class="n">force_non_astropy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span><span class="p">,</span> <span class="n">alt</span> <span class="o">=</span> <span class="n">pm</span><span class="o">.</span><span class="n">ecef2geodetic</span><span class="p">(</span><span class="o">*</span><span class="n">ecef</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span>
 
 <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"lat"</span><span class="p">:</span> <span class="n">lat</span><span class="p">,</span> <span class="s2">"lon"</span><span class="p">:</span> <span class="n">lon</span><span class="p">,</span> <span class="s2">"altitude km"</span><span class="p">:</span> <span class="n">alt</span> <span class="o">/</span> <span class="mi">1000</span><span class="p">},</span> <span class="n">index</span><span class="o">=</span><span class="n">time</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
@@ -8257,7 +8258,9 @@ amateur radio of the station. The signal is higher while the station gets nearer
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Near-the-horizon,-the-air-bends-light">Near the horizon, the air bends light<a class="anchor-link" href="#Near-the-horizon,-the-air-bends-light">¶</a></h2><p>Everything looks higher than it is. <code>apparent_elevation()</code> tells by how much. This matters for a telescope, but not to the eye.</p>
+<h2 id="Among-the-stars">Among the stars<a class="anchor-link" href="#Among-the-stars">¶</a></h2><p>A star chart uses right ascension and declination. <code>azel2radec()</code> converts a direction to these, here for the highest point of the best pass. <code>datetime2sidereal()</code> gives the right ascension that is straight south
+at that moment, or the "star time" of a place, which tells which part of the chart is up. Right ascension is often counted in hours, 15° each.</p>
+<p><code>str2dt()</code> reads a time as text.</p>
 </div>
 </div>
 </div>
@@ -8267,6 +8270,154 @@ amateur radio of the station. The signal is higher while the station gets nearer
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
 <div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-python"><pre><span></span><span class="n">top</span> <span class="o">=</span> <span class="n">sky</span><span class="o">.</span><span class="n">el</span><span class="o">.</span><span class="n">idxmax</span><span class="p">()</span>
+<span class="n">when</span> <span class="o">=</span> <span class="n">pm</span><span class="o">.</span><span class="n">str2dt</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">top</span><span class="si">:</span><span class="s2">%Y-%m-%dT%H:%M:%S</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">ra</span><span class="p">,</span> <span class="n">dec</span> <span class="o">=</span> <span class="n">pm</span><span class="o">.</span><span class="n">azel2radec</span><span class="p">(</span><span class="n">sky</span><span class="o">.</span><span class="n">az</span><span class="p">[</span><span class="n">top</span><span class="p">],</span> <span class="n">sky</span><span class="o">.</span><span class="n">el</span><span class="p">[</span><span class="n">top</span><span class="p">],</span> <span class="o">*</span><span class="n">SITE</span><span class="p">[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">when</span><span class="p">)</span>
+<span class="n">star_time</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">degrees</span><span class="p">(</span>
+    <span class="n">datetime2sidereal</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">radians</span><span class="p">(</span><span class="n">SITE</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">delta_ut1</span><span class="o">=-</span><span class="mf">0.17</span><span class="p">,</span> <span class="n">force_non_astropy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">when</span><span class="si">}</span><span class="s2"> UTC: right ascension </span><span class="si">{</span><span class="n">ra</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">15</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> hours, declination </span><span class="si">{</span><span class="n">dec</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">°"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"star time in New York: </span><span class="si">{</span><span class="n">star_time</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">360</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">15</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> hours"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>2019-12-09 22:55:20 UTC: right ascension 23.05 hours, declination 32.4°
+star time in New York: 23.22 hours
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cell-14">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="Not-all-axes-that-don't-turn-are-the-same">Not all axes that don't turn are the same<a class="anchor-link" href="#Not-all-axes-that-don't-turn-are-the-same">¶</a></h2><p>Most programs expect positions in <strong>ECI axes of the year 2000</strong> (J2000), not in TEME. Both point to the stars, but the axis of the Earth swings slowly, and TEME follows it. <code>ecef2eci()</code> and <code>ecef2teme()</code> give the same place
+in both:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell-15">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-python"><pre><span></span><span class="n">k</span> <span class="o">=</span> <span class="n">sky</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
+<span class="n">here</span> <span class="o">=</span> <span class="n">ecef</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">k</span><span class="p">],</span> <span class="n">ecef</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="n">k</span><span class="p">],</span> <span class="n">ecef</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="n">k</span><span class="p">]</span>
+<span class="n">j2000</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pm</span><span class="o">.</span><span class="n">ecef2eci</span><span class="p">(</span><span class="o">*</span><span class="n">here</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">delta_ut1</span><span class="o">=-</span><span class="mf">0.17</span><span class="p">,</span> <span class="n">force_non_astropy</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+<span class="n">again</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pm</span><span class="o">.</span><span class="n">ecef2teme</span><span class="p">(</span><span class="o">*</span><span class="n">here</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">delta_ut1</span><span class="o">=-</span><span class="mf">0.17</span><span class="p">,</span> <span class="n">force_non_astropy</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TEME and back:  </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">again</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">teme</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">])</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> m apart"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TEME and J2000: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">again</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">j2000</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1000</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> km apart"</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">again</span> <span class="o">-</span> <span class="n">teme</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="n">k</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">1</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>TEME and back:  0.000 m apart
+TEME and J2000: 25 km apart
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cell-16">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>So never give TEME positions to a program that expects J2000.</p>
+<h2 id="Push-it-higher">Push it higher<a class="anchor-link" href="#Push-it-higher">¶</a></h2><p>The air slows the station down, so now and then an engine pushes it along its velocity. <code>ecef2vnb_matrix()</code> gives axes for this: along the <strong>v</strong>elocity, <strong>n</strong>ormal to the plane of the orbit, and the third (<strong>b</strong>inormal) away from the
+Earth. With an inertial position and velocity, such as TEME, the matrix is from these axes.</p>
+<p>How much does a push of 1 m/s in each direction change the size of the orbit?</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell-17">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-python"><pre><span></span><span class="n">GM</span> <span class="o">=</span> <span class="mf">3.986004418e14</span>
+<span class="n">r</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">teme</span><span class="p">[:</span><span class="mi">3</span><span class="p">,</span> <span class="n">k</span><span class="p">],</span> <span class="n">teme</span><span class="p">[</span><span class="mi">3</span><span class="p">:,</span> <span class="n">k</span><span class="p">]</span>
+<span class="n">to_vnb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">pm</span><span class="o">.</span><span class="n">ecef2vnb_matrix</span><span class="p">(</span><span class="o">*</span><span class="n">r</span><span class="p">,</span> <span class="o">*</span><span class="n">v</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Semi-major axis of the orbit [meters]"""</span>
+    <span class="k">return</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">-</span> <span class="n">v</span> <span class="o">@</span> <span class="n">v</span> <span class="o">/</span> <span class="n">GM</span><span class="p">)</span>
+
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">push</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">((</span><span class="s2">"velocity"</span><span class="p">,</span> <span class="s2">"normal"</span><span class="p">,</span> <span class="s2">"binormal"</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">)):</span>
+    <span class="n">higher</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">size</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="n">to_vnb</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">push</span><span class="p">)</span> <span class="o">-</span> <span class="n">size</span><span class="p">(</span><span class="n">v</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"along </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;8</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">higher</span><span class="si">:</span><span class="s2">4.0f</span><span class="si">}</span><span class="s2"> m higher on the other side of the Earth"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>along velocity: 3550 m higher on the other side of the Earth
+along normal  :    0 m higher on the other side of the Earth
+along binormal:    0 m higher on the other side of the Earth
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cell-18">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Only a push along the velocity raises the orbit.</p>
+<h2 id="Near-the-horizon,-the-air-bends-light">Near the horizon, the air bends light<a class="anchor-link" href="#Near-the-horizon,-the-air-bends-light">¶</a></h2><p>Everything looks higher than it is. <code>apparent_elevation()</code> tells by how much. This matters for a telescope, but not to the eye.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell-19">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [10]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-python"><pre><span></span><span class="n">low</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">60</span><span class="p">])</span>
@@ -8282,7 +8433,7 @@ amateur radio of the station. The signal is higher while the station gets nearer
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[7]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[10]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <div>
 <style scoped="">
@@ -8345,7 +8496,7 @@ amateur radio of the station. The signal is higher while the station gets nearer
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cell-14">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cell-20">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8355,12 +8506,12 @@ amateur radio of the station. The signal is higher while the station gets nearer
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell-15">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell-21">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [11]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-python"><pre><span></span><span class="n">ts</span> <span class="o">=</span> <span class="n">load</span><span class="o">.</span><span class="n">timescale</span><span class="p">(</span><span class="n">builtin</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
