@@ -2,6 +2,12 @@
 
 Definitions for GitHub Actions (continuous integration) workflows
 
+## Leap seconds
+
+`leap_seconds.yml` compares the table in `src/pymap3d/earth_orientation.py` with the official list each month.
+If it fails because of a new leap second, add one line to the table. GitHub runs scheduled workflows only
+from the default branch, and in forks only after they are enabled.
+
 ## Publishing
 
 To publish a new version of the `pymap3d` package to PyPI, create and publish a

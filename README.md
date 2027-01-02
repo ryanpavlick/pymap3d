@@ -386,6 +386,7 @@ point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
 triangulate resection trilaterate
 geodetic2utm utm2geodetic utm_zone
 earth_rate transport_rate
+utc2gps gps2utc
 itrf2itrf plate_velocity
 normal_gravity altitude2geopotential geopotential2altitude
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
@@ -666,6 +667,15 @@ lat, lon = pm.utm2geodetic(easting, northing, zone, north)
 
 For other projections, national grids and datums, use [pyproj](https://pyproj4.github.io/pyproj/). Results
 for UTM are the same.
+
+### GPS time
+
+```python
+week, tow = pm.utc2gps(time)
+time = pm.gps2utc(week, tow)
+```
+
+Leap seconds are from a built-in table. Give `leap_seconds` if a newer one isn't in it yet.
 
 ### Inertial navigation
 
