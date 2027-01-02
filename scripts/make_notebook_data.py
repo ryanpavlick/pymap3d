@@ -1,5 +1,6 @@
 """
-Make the sample data of the notebooks in Examples/notebooks/data from public files of NOAA and the USGS
+Make the sample data of the notebooks in Examples/notebooks/data from public files of NOAA, the USGS
+and the NGA
 
     pip install arm_pyart eccodes netcdf4 rasterio xarray
     python scripts/make_notebook_data.py
@@ -22,6 +23,8 @@ TERRAIN = (
     "USGS_1_n37w113.tif"
 )
 WEATHER = "https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20260701/12/atmos/gfs.t12z.pgrb2.1p00.f000"
+
+GEOID = "https://cdn.proj.org/us_nga_egm96_15.tif"
 
 
 def radar() -> None:
@@ -111,8 +114,24 @@ def weather() -> None:
     data.to_netcdf(DATA / "weather.nc", encoding=encoding)
 
 
+def geoid() -> None:
+    """Each degree of the EGM96 geoid, in steps of 3 mm, in the format that pymap3d.Geoid reads"""
+    import rasterio
+
+    with rasterio.open("/vsicurl/" + GEOID) as source:
+        height = source.read(1)  # each 15 minutes, from north to south and from -180 degrees east
+        assert height.shape == (721, 1440)
+        assert np.allclose((source.transform * (0.5, 0.5)), (-180, 90))
+    height = np.roll(height[::4, ::4], 180, axis=1)  # from 0 degrees east
+
+    header = "P5\n# Description WGS84 EGM96, 1-degree grid\n# Offset -108\n# Scale 0.003\n360 181\n65535\n"
+    values = np.rint((height + 108) / 0.003).astype(">u2")
+    (DATA / "geoid.pgm").write_bytes(header.encode() + values.tobytes())
+
+
 if __name__ == "__main__":
     DATA.mkdir(parents=True, exist_ok=True)
     radar()
     terrain()
     weather()
+    geoid()

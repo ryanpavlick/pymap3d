@@ -22,7 +22,7 @@ Each does a whole task, together with other packages.
 | [Average a global weather map](tutorials/16_global_average.html) | xarray, Cartopy |
 | [What a search aircraft sees](tutorials/17_search_aircraft.html) | SciPy, pandas |
 | [Buoys around the North Pole](tutorials/18_arctic_buoys.html) | SciPy, pandas, Cartopy |
-| [The shape of the Earth, the Moon and Mars](tutorials/19_planets.html) | pyproj, pandas |
+| [The shape of the Earth, the Moon and Mars](tutorials/19_planets.html) | pyproj, pandas, Cartopy |
 
 To find an example of a function, see [which tutorial uses which function](tutorials/functions.html).
 
