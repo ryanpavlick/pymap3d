@@ -146,3 +146,24 @@ def test_terrain():
     # a cliff that faces the camera doesn't settle
     flat = pm.ned2ecefv(-cos(radians(8)), 0, sin(radians(8)), lat0, lon0)
     assert isnan(ground_position(*start, *flat, lambda a, b: 300 if a < 44.928 else 0)[0])
+
+
+def test_missing_pixel():
+    """A single NaN, with distortion"""
+
+    lens = (1000, 1100, 959.5, 539.5, (-0.28, 0.09, 0.001, -0.0005))
+    assert all(isnan(v) for v in pm.pixel2camera(nan, 20.0, *lens))
+    assert all(isnan(v) for v in pm.pixel2camera(20.0, nan, *lens))
+
+
+def test_coefficients_of_opencv():
+    """It gives an array with one row or one column, or None"""
+
+    camera = (1000, 1100, 959.5, 539.5)
+    k = (-0.28, 0.09, 0.001, -0.0005, -0.01)
+    assert pm.pixel2camera(10, 20, *camera, None) == pm.pixel2camera(10, 20, *camera)
+    np = pytest.importorskip("numpy")
+    for shape in ((1, 5), (5, 1), (5,)):
+        array = np.reshape(k, shape)
+        assert pm.pixel2camera(10, 20, *camera, array) == pm.pixel2camera(10, 20, *camera, k)
+        assert pm.camera2pixel(1, 2, 9, *camera, array) == pm.camera2pixel(1, 2, 9, *camera, k)

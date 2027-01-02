@@ -1,6 +1,7 @@
 """Paths with altitude"""
 
 from math import dist, hypot, isnan, nan, radians, tan
+from time import perf_counter
 
 import pymap3d as pm
 import pytest
@@ -246,3 +247,36 @@ def test_climb_angle():
     rise = ground * tan(radians(3))
     along = pm.path_length([0, 0], [0, 0.1], alts=[0, rise])[-1]
     assert along == approx(hypot(ground * (1 + rise / 2 / 6378137), rise), abs=1e-3)
+
+
+@pytest.mark.parametrize("size", [0.01, 1, 30])
+@pytest.mark.parametrize("climb", [None, 50, 5000])
+def test_simplify_many_kept(size, climb):
+    """Zigzags of different sizes, where most points are found by the approximation"""
+
+    lats = [55 + size * i / 60 for i in range(60)]
+    lons = [179.9 + size * (i % 2) / 60 for i in range(60)]
+    alts = None if climb is None else [climb * (i % 3) for i in range(60)]
+    for tolerance in (1e-3, 20, 2000, 20000):
+        keep = pm.path_simplify(lats, lons, tolerance, alts=alts)
+        kept = [i for i in range(60) if keep[i]]
+        options = {} if alts is None else {"alts": [alts[i] for i in kept]}
+        path = ([lats[i] for i in kept], [lons[i] for i in kept])
+        for i in range(60):
+            if alts is not None:
+                options["alt0"] = alts[i]
+            dist = pm.path_nearest(lats[i], lons[i], *path, **options)[2]
+            assert dist <= tolerance * 1.01
+        if tolerance == 1e-3:
+            assert all(keep)
+
+
+def test_simplify_speed():
+    pytest.importorskip("numpy")
+    count = 3000
+    lats = [i / count for i in range(count)]
+    lons = [0.01 * (i % 2) for i in range(count)]
+    start = perf_counter()
+    assert all(pm.path_simplify(lats, lons, 1))
+    # 0.3 seconds on a desktop computer, and 19 before this was made faster
+    assert perf_counter() - start < 8

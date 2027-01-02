@@ -56,6 +56,19 @@ def match_shapes(*values) -> tuple:
     return tuple(broadcast_arrays(*values))
 
 
+def doubles(*values) -> tuple:
+    """
+    Lists to arrays, all of the same shape, and any numbers to floats of double precision
+
+    For equations that lose too many digits in single precision.
+    """
+
+    return tuple(
+        v.astype("float64") if getattr(getattr(v, "dtype", None), "itemsize", 8) < 8 else 1.0 * v
+        for v in match_shapes(*sequence2array(*values))
+    )
+
+
 def unwrap_scalar(*values) -> tuple:
     """Convert 0-D arrays to scalars, keeping the shape of all other arrays"""
 

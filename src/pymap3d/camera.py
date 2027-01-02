@@ -6,9 +6,9 @@ from math import isfinite, nan, pi
 from math import tan as _tan
 
 from ._typing import FloatLike
-from .los import _floats, _where
+from .los import _where
 from .mathfun import sqrt
-from .utils import unwrap_scalar
+from .utils import doubles, sequence2array, unwrap_scalar
 
 __all__ = ["pixel2camera", "camera2pixel"]
 
@@ -20,7 +20,7 @@ def pixel2camera(
     fy: float,
     cx: float,
     cy: float,
-    distortion=(),
+    distortion=None,
 ) -> tuple:
     """
     Pixel to the direction that it looks in, as a unit vector in the axes of the camera
@@ -43,7 +43,8 @@ def pixel2camera(
         row of the optical axis [pixels]
     distortion : sequence of float, optional
         coefficients of the lens in the order of OpenCV: k1, k2, p1, p2, then k3, then k4, k5, k6.
-        Give none, 4, 5 or 8 of them. Fisheye coefficients are a different model.
+        Give none, 4, 5 or 8 of them, or the array that OpenCV gives. Fisheye coefficients are a
+        different model.
 
     Results
     -------
@@ -71,7 +72,7 @@ def pixel2camera(
 
     k = _coefficients(distortion)
     _check(fx, fy, cx, cy)
-    px, py = _floats(px, py)
+    px, py = doubles(px, py)
     a, b = (px - cx) / fx, (py - cy) / fy
     if any(k):
         a, b = _undistort(a, b, k)
@@ -88,7 +89,7 @@ def camera2pixel(
     fy: float,
     cx: float,
     cy: float,
-    distortion=(),
+    distortion=None,
 ) -> tuple:
     """
     Direction or position in the axes of the camera to the pixel where it is seen
@@ -136,7 +137,7 @@ def camera2pixel(
 
     k = _coefficients(distortion)
     _check(fx, fy, cx, cy)
-    x, y, z = _floats(x, y, z)
+    x, y, z = doubles(x, y, z)
     front = (z > 0) & (x == x) & (y == y)
     depth = _where(front, z, 1.0)
     a, b = _where(front, x / depth, nan), _where(front, y / depth, nan)
@@ -156,7 +157,11 @@ def _check(fx: float, fy: float, cx: float, cy: float) -> None:
 def _coefficients(distortion) -> tuple:
     """k1, k2, p1, p2, k3, k4, k5, k6"""
 
-    k = tuple(float(v) for v in distortion)
+    if distortion is None:
+        distortion = ()
+    (values,) = sequence2array(distortion)
+    # OpenCV gives an array with one row or one column
+    k = tuple(float(v) for v in (values.ravel() if hasattr(values, "ravel") else values))
     if len(k) not in (0, 4, 5, 8):
         raise ValueError("distortion needs 4, 5 or 8 coefficients: k1, k2, p1, p2, k3, k4, k5, k6")
     if not all(isfinite(v) for v in k):
@@ -263,6 +268,6 @@ def _undistort(first, second, k: tuple) -> tuple:
 def _largest(value) -> float:
     """Largest value, except NaN"""
 
-    if hasattr(value, "max"):
+    if getattr(value, "shape", ()):
         return _where(value == value, value, 0.0).max(initial=0.0)
     return value if value == value else 0.0

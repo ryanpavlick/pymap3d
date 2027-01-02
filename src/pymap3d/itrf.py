@@ -9,12 +9,14 @@ Earth move by up to 10 centimeters per year.
 from __future__ import annotations
 
 from datetime import date, datetime
+from math import nan
 
 from ._typing import FloatLike
 from .ecef import ecef2enuv, ecef2geodetic
 from .enu import enu2ecefv
 from .mathfun import radians
-from .utils import match_shapes, sequence2array, unwrap_scalar
+from .timeconv import str2dt
+from .utils import doubles, sequence2array, unwrap_scalar
 
 __all__ = ["itrf2itrf", "plate_velocity", "itrf_names", "plate_names"]
 
@@ -127,12 +129,12 @@ def itrf2itrf(
         ``itrf_names()`` lists them.
     target : str
         name of the reference frame to convert to
-    epoch : array-like float or datetime.datetime
+    epoch : array-like float, or datetime.datetime, date, str, numpy.datetime64, or a sequence of these
         when the coordinates are valid, as a year with decimals such as 2015.5, or a date
     velocity : tuple, optional
         x, y and z ECEF components of the velocity of the points in the source frame [meters/year], such
         as from ``plate_velocity()``. Only needed for target_epoch.
-    target_epoch : array-like float or datetime.datetime, optional
+    target_epoch : same types as epoch, optional
         when the results are valid. The default is epoch, so that points aren't moved.
 
     Returns
@@ -164,12 +166,10 @@ def itrf2itrf(
 
     start = _year(epoch)
     if velocity is None:
-        x, y, z, start = match_shapes(*sequence2array(x, y, z, start))
+        x, y, z, start = doubles(x, y, z, start)
     else:
         move = _year(target_epoch) - start
-        x, y, z, start, move, *speed = match_shapes(
-            *sequence2array(x, y, z, start, move, *velocity)
-        )
+        x, y, z, start, move, *speed = doubles(x, y, z, start, move, *velocity)
         # move the points in the source frame, and convert them at the new epoch
         x, y, z = (p + v * move for p, v in zip((x, y, z), speed))
         start = start + move
@@ -227,7 +227,7 @@ def plate_velocity(x: FloatLike, y: FloatLike, z: FloatLike, plate: str) -> tupl
     if not found:
         raise ValueError(f"unknown plate {plate!r}. Use one of: {', '.join(_PLATES)}")
 
-    x, y, z = match_shapes(*sequence2array(x, y, z))
+    x, y, z = doubles(x, y, z)
     wx, wy, wz = (radians(v * _MAS) for v in found[0])
     vx = wy * z - wz * y + _ORIGIN_RATE[0]
     vy = wz * x - wx * z + _ORIGIN_RATE[1]
@@ -259,11 +259,26 @@ def _frame(name: str) -> str:
 def _year(epoch):
     """Year with decimals"""
 
+    if isinstance(epoch, str):
+        epoch = str2dt(epoch)
     if isinstance(epoch, date):
+        if epoch != epoch:  # pandas.NaT
+            return nan
         if not isinstance(epoch, datetime):
             epoch = datetime(epoch.year, epoch.month, epoch.day)
         start = datetime(epoch.year, 1, 1, tzinfo=epoch.tzinfo)
         end = datetime(epoch.year + 1, 1, 1, tzinfo=epoch.tzinfo)
         return epoch.year + (epoch - start) / (end - start)
 
-    return sequence2array(epoch)[0]
+    (epoch,) = sequence2array(epoch)
+    kind = getattr(getattr(epoch, "dtype", None), "kind", "")
+    if kind == "M":
+        years = epoch.astype("datetime64[Y]")
+        start, end = (v.astype("datetime64[us]") for v in (years, years + 1))
+        fraction = (epoch.astype("datetime64[us]") - start) / (end - start)
+        return years.astype("int64") + 1970 + fraction
+    if kind in ("O", "U"):
+        years = [_year(v) for v in epoch.ravel().tolist()]
+        return sequence2array(years)[0].reshape(epoch.shape)
+
+    return epoch

@@ -12,12 +12,19 @@ from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .karney import geodesic_direct, geodesic_inverse
 from .los import _where
 from .mathfun import atan2, cos, degrees, hypot, radians, sin, sqrt, tan
-from .utils import match_shapes, sequence2array, unwrap_scalar
+from .utils import doubles, match_shapes, sequence2array, unwrap_scalar
+
+try:
+    import numpy
+except ImportError:
+    pass
 
 __all__ = ["triangulate", "resection"]
 
 # smallest tangent of an angle between landmarks to start with
 _SMALL = 1e-6
+# largest number of landmarks that all combinations of three are tried for
+_STARTS = 8
 
 
 def triangulate(
@@ -89,6 +96,7 @@ def triangulate(
     lines = []
     total = 0.0
     for la, lo, h, a, e in zip(*values):
+        la, lo, h, a, e = doubles(la, lo, h, a, e)
         check = la + lo + h + a + e
         used = check == check
         la, lo, h, a, e = (_where(used, v, 0.0) for v in (la, lo, h, a, e))
@@ -215,9 +223,10 @@ def resection(
         marks.append((1.0 * used, *(_where(used, v, 0.0) for v in (la, lo, direction))))
 
     # Each three landmarks give a position on a flat map that is centered on the first. All of them
-    # are tried, because some may be nearly on a circle with the observer.
+    # are tried, because some may be nearly on a circle with the observer. With many landmarks, some
+    # that are spread over all directions are enough to start from.
     best: tuple = (inf, 0.0, 0.0, 0.0)
-    for chosen in combinations(marks, 3):
+    for chosen in combinations(_spread(marks), 3):
         all_used = chosen[0][0] * chosen[1][0] * chosen[2][0] > 0
         lat, lon = _three_landmarks(chosen, ell)
         for _ in range(2):
@@ -244,6 +253,32 @@ def resection(
     if not deg:
         out = tuple(radians(v) for v in out)
     return unwrap_scalar(*(_where(good, v, nan) for v in out))
+
+
+def _spread(marks: list) -> list:
+    """Landmarks to start from: at most _STARTS that are used, evenly spaced in order of direction"""
+
+    if len(marks) <= _STARTS:
+        return marks
+
+    if not getattr(marks[0][0], "shape", ()):
+        ordered = sorted((m for m in marks if m[0] > 0), key=lambda m: m[3] % 360)
+        if len(ordered) <= _STARTS:
+            return ordered
+        return [ordered[i * len(ordered) // _STARTS] for i in range(_STARTS)]
+
+    used, lat, lon, direction = (numpy.stack(v) for v in zip(*marks))
+    order = numpy.argsort(numpy.where(used > 0, direction % 360, inf), axis=0)
+    count = (used > 0).sum(axis=0)
+    chosen = []
+    for i in range(_STARTS):
+        place = numpy.where(count > _STARTS, i * count // _STARTS, i)
+        pick = numpy.take_along_axis(order, place[None], axis=0)
+        chosen.append(
+            tuple(numpy.take_along_axis(v, pick, axis=0)[0] for v in (used, lat, lon, direction))
+        )
+
+    return chosen
 
 
 def _three_landmarks(marks: tuple, ell) -> tuple:

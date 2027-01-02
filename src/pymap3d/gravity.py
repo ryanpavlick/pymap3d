@@ -11,7 +11,7 @@ from .ellipsoid import Ellipsoid
 from .los import _where
 from .mathfun import atan as _atan
 from .mathfun import atan2, cos, hypot, radians, sin, sqrt
-from .utils import match_shapes, sequence2array, unwrap_scalar
+from .utils import doubles, unwrap_scalar
 
 __all__ = ["normal_gravity", "altitude2geopotential", "geopotential2altitude"]
 
@@ -56,7 +56,7 @@ def normal_gravity(lat: FloatLike, alt: FloatLike = 0.0, model: str = "wgs84", d
       https://doi.org/10.1007/s001900050278
     """
 
-    lat, alt = match_shapes(*sequence2array(lat, alt))
+    lat, alt = doubles(lat, alt)
     _, along, across = _field(lat, alt, model, deg)
 
     return unwrap_scalar(hypot(along, across))[0]
@@ -96,7 +96,7 @@ def altitude2geopotential(lat: FloatLike, alt: FloatLike, model: str = "wgs84", 
       WMO-No. 8, volume I, chapter 12.
     """
 
-    lat, alt = match_shapes(*sequence2array(lat, alt))
+    lat, alt = doubles(lat, alt)
 
     return unwrap_scalar(_lift(lat, alt, model, deg))[0]
 
@@ -129,7 +129,7 @@ def geopotential2altitude(
     * Heiskanen, W. A. and Moritz, H. (1967). Physical Geodesy, section 2-7. W. H. Freeman.
     """
 
-    lat, geopotential = match_shapes(*sequence2array(lat, geopotential))
+    lat, geopotential = doubles(lat, geopotential)
 
     # start from a sphere
     high = geopotential > 4.5e6

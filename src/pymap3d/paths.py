@@ -8,11 +8,12 @@ from typing import Any
 
 from ._profile import Profile, altitudes, pieces_of, position
 from ._typing import FloatLike
+from .ecef import enu2uvw, geodetic2ecef
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .karney import geodesic_direct, geodesic_inverse
-from .los import _where
+from .los import _dot, _where
 from .mathfun import atan2, cos, degrees, radians, sin, sqrt
-from .utils import match_shapes, sequence2array, unwrap_scalar
+from .utils import doubles, sequence2array, unwrap_scalar
 
 try:
     import numpy
@@ -216,7 +217,7 @@ def path_nearest(
     """
 
     _both(alt0, alts, "alt0")
-    lat0, lon0, h0 = match_shapes(*sequence2array(lat0, lon0, 0.0 if alt0 is None else alt0))
+    lat0, lon0, h0 = doubles(lat0, lon0, 0.0 if alt0 is None else alt0)
     if not deg:
         lat0, lon0 = degrees(lat0), degrees(lon0)
     segments = _segments(lats, lons, ell, deg)
@@ -298,39 +299,31 @@ def path_simplify(
     scale = tolerance / vertical_tolerance
     heights = [0.0] * count if alts is None else [scale * h for h in altitudes(alts, count)]
 
+    points: Any = [lats, lons, heights, *_on_ellipsoid(lats, lons, ell)]
     try:
-        points: Any = numpy.asarray((lats, lons, heights))
+        points = numpy.asarray(points)
     except NameError:
-        points = None
+        pass
     keep = [False] * count
     keep[0] = keep[-1] = True
     ranges = [(0, count - 1)]
     while ranges:
-        first, last = ranges.pop()
-        if last - first < 2:
-            continue
-        ends = [(lats[i], lons[i], heights[i]) for i in (first, last)]
-        if points is not None:
-            apart = _from_segment(
-                points[0, first + 1 : last],
-                points[1, first + 1 : last],
-                points[2, first + 1 : last],
-                ends,
-                ell,
-            )
-            i = int(apart.argmax())
-            largest = apart[i]
-        else:
-            apart = [
-                _from_segment(lats[j], lons[j], heights[j], ends, ell)
-                for j in range(first + 1, last)
-            ]
-            largest = max(apart)
-            i = apart.index(largest)
-        if largest > tolerance:
-            i += first + 1
-            keep[i] = True
-            ranges += [(first, i), (i, last)]
+        # an approximation is enough for most of the points to keep, and much faster
+        unsure = []
+        while ranges:
+            first, last = ranges.pop()
+            if last - first < 2:
+                continue
+            i = _surely_apart(points, first, last, tolerance, ell)
+            if i is None:
+                unsure.append((first, last))
+            else:
+                keep[i] = True
+                ranges += [(first, i), (i, last)]
+        for (first, last), (largest, i) in zip(unsure, _farthest(points, unsure, ell)):
+            if largest > tolerance:
+                keep[i] = True
+                ranges += [(first, i), (i, last)]
 
     try:
         return numpy.asarray(keep)
@@ -338,7 +331,109 @@ def path_simplify(
         return keep
 
 
-def _from_segment(lat, lon, height, ends: list, ell):
+def _on_ellipsoid(lats: list, lons: list, ell) -> list:
+    """ECEF position at altitude zero, and direction of up, as 6 lists"""
+
+    try:
+        lat, lon = numpy.asarray(lats), numpy.asarray(lons)
+        rows = (*geodetic2ecef(lat, lon, 0.0 * lat, ell), *enu2uvw(0.0, 0.0, 1.0, lat, lon))
+        return [v.tolist() for v in numpy.broadcast_arrays(*rows)]
+    except NameError:
+        columns = [
+            (*geodetic2ecef(lat, lon, 0.0, ell), *enu2uvw(0.0, 0.0, 1.0, lat, lon))
+            for lat, lon in zip(lats, lons)
+        ]
+        return [list(v) for v in zip(*columns)]
+
+
+def _surely_apart(points, first: int, last: int, tolerance: float, ell) -> int | None:
+    """
+    Index of the point farthest from a segment, if it's more than the tolerance for sure
+
+    Distances are on a plane, with an allowance for the error of that.
+    """
+
+    ell = resolve_ellipsoid(ell)
+    if ell.flattening > 0.01:
+        return None
+
+    ends = [[float(row[i]) for row in points[2:]] for i in (first, last)]
+    (h1, *start), (h2, *end) = ends
+    rise = h2 - h1
+    chord = [b - a for a, b in zip(start[:3], end[:3])]
+    length = sqrt(_dot(chord, chord))
+    up = [a + b for a, b in zip(start[3:], end[3:])]
+    side = (
+        up[1] * chord[2] - up[2] * chord[1],
+        up[2] * chord[0] - up[0] * chord[2],
+        up[0] * chord[1] - up[1] * chord[0],
+    )
+    width = sqrt(_dot(side, side))
+    size = length**2 + rise**2
+
+    def distance(height, x, y, z) -> tuple:
+        offset = (x - start[0], y - start[1], z - start[2])
+        far2, climb = _dot(offset, offset), height - h1
+        if length > 0:
+            along, across2 = _dot(offset, chord) / length, (_dot(offset, side) / width) ** 2
+        else:
+            along, across2 = 0.0, far2
+        part = _clip((along * length + climb * rise) / size, 1.0) if size > 0 else 0.0
+        return far2, (along - part * length) ** 2 + across2 + (climb - part * rise) ** 2
+
+    if hasattr(points, "shape"):
+        far2, apart2 = distance(*points[2:6, first + 1 : last])
+        i = int(apart2.argmax())
+        far, apart = sqrt(float(far2.max())), sqrt(float(apart2[i]))
+    else:
+        found = [distance(*(row[j] for row in points[2:6])) for j in range(first + 1, last)]
+        far, (apart, i) = (
+            sqrt(max(v[0] for v in found)),
+            max((v[1], -j) for j, v in enumerate(found)),
+        )
+        apart, i = sqrt(apart), -i
+    far = max(far, length)
+    bend = (far / ell.semiminor_axis) ** 2
+    if far > 1e6 or apart <= tolerance * (1.01 + 2 * bend) + far * bend / 2:
+        return None
+
+    return first + 1 + i
+
+
+def _farthest(points, ranges: list, ell) -> list:
+    """Largest distance of points between the ends of each range from its segment, and their index"""
+
+    if not ranges:
+        return []
+    lats, lons, heights = points[0], points[1], points[2]
+    if not hasattr(points, "shape"):
+        out = []
+        for first, last in ranges:
+            ends = [(lats[i], lons[i], heights[i]) for i in (first, last)]
+            apart = [
+                _from_segment(lats[j], lons[j], heights[j], ends, ell)
+                for j in range(first + 1, last)
+            ]
+            out.append((max(apart), first + 1 + apart.index(max(apart))))
+        return out
+
+    # all at once, with the ends of its range for each point
+    inside = numpy.concatenate([numpy.arange(first + 1, last) for first, last in ranges])
+    counts = [last - first - 1 for first, last in ranges]
+    both = [points[:3, numpy.repeat([r[k] for r in ranges], counts)] for k in (0, 1)]
+    apart = _from_segment(lats[inside], lons[inside], heights[inside], both, ell)
+    out = []
+    begin = 0
+    for (first, _), n in zip(ranges, counts):
+        part = apart[begin : begin + n]
+        i = int(part.argmax())
+        out.append((float(part[i]), first + 1 + i))
+        begin += n
+
+    return out
+
+
+def _from_segment(lat, lon, height, ends, ell):
     """
     Distance of points from a segment, where height may have another scale
 
@@ -349,15 +444,12 @@ def _from_segment(lat, lon, height, ends: list, ell):
     (lat1, lon1, h1), (lat2, lon2, h2) = ends
     length, azim, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell)
     up, rise = height - h1, h2 - h1
-    if length > 0:
-        along = _foot(lat, lon, lat1, lon1, azim, length, ell)
-        near_lat, near_lon, _ = geodesic_direct(lat1, lon1, azim, along, ell=ell)
-        side, _, _ = geodesic_inverse(near_lat, near_lon, lat, lon, ell=ell)
-    else:
-        side, _, _ = geodesic_inverse(0.0 * lat + lat1, 0.0 * lon + lon1, lat, lon, ell=ell)
-        along = 0.0
+    along = _foot(lat, lon, lat1, lon1, azim, length, ell)
+    along = _where(length > 0, along, 0.0)
+    near_lat, near_lon, _ = geodesic_direct(lat1, lon1, azim, along, ell=ell)
+    side, _, _ = geodesic_inverse(near_lat, near_lon, lat, lon, ell=ell)
     size = length**2 + rise**2
-    part = (along * length + up * rise) / size if size > 0 else 0.0
+    part = (along * length + up * rise) / _where(size > 0, size, 1.0)
     part = _clip(part, 1.0)
 
     return sqrt((along - part * length) ** 2 + side**2 + (up - part * rise) ** 2)
@@ -423,7 +515,7 @@ def geodetic2path(
     """
 
     _both(alt, alts, "alt")
-    point: Any = match_shapes(*sequence2array(lat, lon, 0.0 if alt is None else alt))
+    point: Any = doubles(lat, lon, 0.0 if alt is None else alt)
     lat, lon = point[:2] if deg else (degrees(v) for v in point[:2])
     segments, starts, closed = _directed_segments(lats, lons, ell, deg, alts)
 
@@ -538,7 +630,7 @@ def path2geodetic(
     """
 
     _both(up, alts, "up")
-    along, cross, above = match_shapes(*sequence2array(along, cross, 0.0 if up is None else up))
+    along, cross, above = doubles(along, cross, 0.0 if up is None else up)
     segments, starts, closed = _directed_segments(lats, lons, ell, deg, alts)
     if alts is not None:
         profile = Profile(_segments(lats, lons, ell, deg), alts, ell)

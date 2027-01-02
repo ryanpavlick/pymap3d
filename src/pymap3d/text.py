@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from math import isfinite
 
 from ._typing import FloatLike
@@ -24,7 +25,8 @@ _SYMBOLS = {
 _WORDS = {"north": "N", "south": "S", "east": "E", "west": "W"}
 
 _TOKEN = re.compile(
-    r"\s*(?:(?P<number>\d+(?:\.\d*)?|\.\d+)|(?P<sign>[+\-−])|(?P<separator>[,;/:])"
+    r"\s*(?:(?P<number>(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]\d{2,3}(?![\d.]))?)"
+    r"|(?P<sign>[+\-−])|(?P<separator>[,;/:])"
     r"|(?P<symbol>''|′′|’’|[°º˚'′’‘´\"″”“])|(?P<word>[A-Za-z]+))"
 )
 
@@ -174,6 +176,9 @@ def _read(text: str) -> tuple[float, float]:
             raise wrong(f"unexpected {rest[end:].strip()[0]!r}")
         end = match.end()
         kind, value = str(match.lastgroup), str(match[str(match.lastgroup)])
+        if "e" in value.lower() and kind == "number":
+            # Python writes small numbers like 1.5e-05
+            value = f"{Decimal(value):f}"
         if kind in ("symbol", "word"):
             low = value.lower()
             if low in _SYMBOLS:

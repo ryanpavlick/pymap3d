@@ -18,7 +18,7 @@ from .frames import (
     _transpose3,
 )
 from .mathfun import atan2, cos, degrees, radians, sin
-from .utils import match_shapes, sequence2array, unwrap_scalar
+from .utils import doubles, unwrap_scalar
 
 try:
     import numpy
@@ -268,6 +268,7 @@ class LocalFrame:
             local z [meters]
         """
 
+        lat, lon, h = doubles(lat, lon, h)
         return self.ecef2local(*geodetic2ecef(lat, lon, h, self.ell, deg=self.deg))
 
     def local2geodetic(self, x: FloatLike, y: FloatLike, z: FloatLike) -> tuple:
@@ -320,7 +321,7 @@ class LocalFrame:
             local z [meters]
         """
 
-        x, y, z = sequence2array(x, y, z)
+        x, y, z = doubles(x, y, z)
         x0, y0, z0 = self.origin
 
         return self.ecef2localv(x - x0, y - y0, z - z0)  # type: ignore[operator]
@@ -414,4 +415,4 @@ def _level_rotation(a, b):
 
 
 def _rotate(matrix: tuple, x, y, z) -> tuple:
-    return unwrap_scalar(*_matvec3(matrix, match_shapes(*sequence2array(x, y, z))))
+    return unwrap_scalar(*_matvec3(matrix, doubles(x, y, z)))

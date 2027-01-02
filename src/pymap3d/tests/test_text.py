@@ -134,3 +134,24 @@ def test_bad_write():
         pm.geodetic2text(0, 0, "x")
     with pytest.raises(ValueError, match="digits"):
         pm.geodetic2text(0, 0, digits=-1)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("42.5, -1.5e-05", (42.5, -1.5e-05)),
+        ("1e-05 -2E-07", (1e-05, -2e-07)),
+        ("4.25e+01N 8.225e+01W", (42.5, -82.25)),
+        # E is a direction here
+        ("12.5E45.2N", (45.2, 12.5)),
+        ("12E45N", (45, 12)),
+    ],
+)
+def test_exponent(text, expected):
+    assert pm.text2geodetic(text) == pytest.approx(expected, rel=1e-15)
+
+
+@pytest.mark.parametrize("text", ["12.5E-45.2N", "1e+20, 3", "42.5e-05"])
+def test_not_an_exponent(text):
+    with pytest.raises(ValueError):
+        pm.text2geodetic(text)

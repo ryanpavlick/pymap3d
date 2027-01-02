@@ -1,4 +1,4 @@
-from math import isnan, nan, radians
+from math import cos, isnan, nan, radians, sin
 
 import pymap3d as pm
 import pytest
@@ -118,3 +118,28 @@ def test_errors():
         pm.resection([1, 2, 3], [3, 4, 3], [5, 6])
     with pytest.raises(ValueError, match="each landmark"):
         pm.resection(1, 2, 3)
+
+
+def test_many_landmarks():
+    """All are used for the result, but not all to start from"""
+
+    where = 42.01, -82.02
+    count = 30
+    lats = [42 + 0.2 * cos(2.4 * i) for i in range(count)]
+    lons = [-82 + 0.3 * sin(2.4 * i) * (1 + i % 3) for i in range(count)]
+    found = [geodesic_inverse(*where, *mark)[1] - 30 for mark in zip(lats, lons)]
+    lat, lon, azimuth, miss = pm.resection(lats, lons, found)
+    assert (lat, lon) == pytest.approx(where, abs=1e-9)
+    assert azimuth == pytest.approx(30, abs=1e-7)
+    assert miss == pytest.approx(0, abs=1e-7)
+
+    # only the last three are known
+    some = [nan] * (count - 3) + found[-3:]
+    assert pm.resection(lats, lons, some)[:2] == pytest.approx(where, abs=1e-8)
+
+    np = pytest.importorskip("numpy")
+    mixed = np.transpose([found, some, [nan] * count, [nan, *found[1:]]])
+    marks = (np.array(v)[:, None] for v in (lats, lons))
+    lat, lon, _, _ = pm.resection(*marks, mixed)
+    assert lat == pytest.approx([where[0], where[0], nan, where[0]], abs=1e-8, nan_ok=True)
+    assert lon == pytest.approx([where[1], where[1], nan, where[1]], abs=1e-8, nan_ok=True)

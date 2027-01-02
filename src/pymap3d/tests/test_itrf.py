@@ -95,3 +95,36 @@ def test_arrays():
     want = [pm.itrf2itrf(*X, "ITRF2020", "ITRF93", t) for t in (2000, 2024.5)]
     np.testing.assert_allclose(np.transpose(got), want, rtol=0, atol=1e-8)
     assert pm.plate_velocity(x, y, z, "Nubia")[0].shape == (2,)
+
+
+def test_types_of_epoch():
+    np = pytest.importorskip("numpy")
+    point = (6e6, 1e5, 2e6, "ITRF2020", "ITRF93")
+    days = ["2010-07-02", "2012-12-31"]
+    dates = [datetime.fromisoformat(d) for d in days]
+    expected = np.transpose([pm.itrf2itrf(*point, d) for d in dates])
+
+    for epoch in (dates, [d.date() for d in dates], np.array(dates), days, np.array(days)):
+        assert np.array(pm.itrf2itrf(*point, epoch)) == pytest.approx(expected, rel=1e-15)
+    for unit in "D", "s", "us", "ns":
+        epoch = np.array(days, dtype=f"datetime64[{unit}]")
+        assert np.array(pm.itrf2itrf(*point, epoch)) == pytest.approx(expected, rel=1e-15)
+        assert pm.itrf2itrf(*point, epoch[0]) == pytest.approx(expected[:, 0], rel=1e-15)
+    assert pm.itrf2itrf(*point, days[0]) == pytest.approx(expected[:, 0], rel=1e-15)
+
+    missing = pm.itrf2itrf(*point, np.array(["2010-07-02", "NaT"], dtype="datetime64[D]"))
+    assert np.isnan(missing).tolist() == [[False, True]] * 3
+
+    moved = pm.itrf2itrf(*point, dates, (0.01, 0.02, 0.03), np.datetime64("2020-01-01"))
+    assert moved[0].shape == (2,)
+
+
+def test_pandas_epoch():
+    pd = pytest.importorskip("pandas")
+    point = (6e6, 1e5, 2e6, "ITRF2020", "ITRF93")
+    days = pd.to_datetime(["2010-07-02", None])
+    expected = pm.itrf2itrf(*point, datetime(2010, 7, 2))
+    for epoch in (days, days.tz_localize("UTC"), pd.Series(days, index=[4, 5])):
+        found = pm.itrf2itrf(*point, epoch)
+        assert [v[0] for v in found] == pytest.approx(expected, rel=1e-15)
+        assert all(v[1] != v[1] for v in found)
