@@ -1,0 +1,31 @@
+name: leap_seconds
+
+# fails if a new leap second was announced that isn't in PyMap3D yet
+
+on:
+  schedule:
+  - cron: '17 5 3 * *'
+  workflow_dispatch:
+  push:
+    paths:
+    - .github/workflows/leap_seconds.yml
+    - scripts/check_leap_seconds.py
+    - src/pymap3d/earth_orientation.py
+
+permissions:
+  contents: read
+
+jobs:
+
+  leap_seconds:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.x'
+
+    - run: pip install .
+
+    - run: python scripts/check_leap_seconds.py

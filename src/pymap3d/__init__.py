@@ -196,6 +196,7 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .itrf import itrf2itrf, plate_velocity
     from .jacobian import (
         aer2ecef_jacobian,
         aer2enu_jacobian,
@@ -213,6 +214,7 @@ if TYPE_CHECKING:
     from .triangulation import resection, triangulate
     from .trilateration import trilaterate
     from .utm import geodetic2utm, utm2geodetic, utm_zone
+    from .gpstime import gps2utc, utc2gps
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
     from .encounters import closest_approach
@@ -286,10 +288,14 @@ _LAZY = {
     "geodetic2utm": "utm",
     "utm2geodetic": "utm",
     "utm_zone": "utm",
+    "utc2gps": "gpstime",
+    "gps2utc": "gpstime",
     "point_in_polygon": "polygons",
     "path_in_polygon": "polygons",
     "path_polygon_crossings": "polygons",
     "path_polygon_distance": "polygons",
+    "itrf2itrf": "itrf",
+    "plate_velocity": "itrf",
     "geodetic2ecef_jacobian": "jacobian",
     "ecef2geodetic_jacobian": "jacobian",
     "aer2enu_jacobian": "jacobian",
@@ -328,6 +334,8 @@ __all__ = [
     "geodetic2utm",
     "utm2geodetic",
     "utm_zone",
+    "utc2gps",
+    "gps2utc",
     "signal_path",
     "geodetic2text",
     "text2geodetic",
@@ -350,6 +358,8 @@ __all__ = [
     "path_in_polygon",
     "path_polygon_crossings",
     "path_polygon_distance",
+    "itrf2itrf",
+    "plate_velocity",
     "geodetic2ecef_jacobian",
     "ecef2geodetic_jacobian",
     "aer2enu_jacobian",

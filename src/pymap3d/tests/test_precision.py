@@ -35,6 +35,8 @@ ECEF = ([6e6, 1e6], [1e6, 6e6], [2e6, -2e6])
             lambda a, c, h: pm.path2geodetic(a, c, *PATH, up=h, alts=[0, 9000, 1000]),
             ([1000, 90000], [100, 20], [1, 2]),
         ),
+        (lambda x, y, z: pm.itrf2itrf(x, y, z, "ITRF2020", "ITRF93", 2010), ECEF),
+        (lambda x, y, z: pm.plate_velocity(x, y, z, "Pacific"), ECEF),
     ],
 )
 @pytest.mark.parametrize("dtype", ["float32", "int32"])
