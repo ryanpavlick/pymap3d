@@ -199,3 +199,44 @@ def test_fit_undetermined():
         pm.LocalFrame.fit([1, 1], [1, 1], [1, 5], [42, 42], [-82, -82], [0, 4])
     with pytest.raises(ValueError):
         pm.LocalFrame.fit(1, 1, 1, 42, -82, 0)
+
+
+def test_scale():
+    frame = pm.LocalFrame(*ORIGIN, 30, scale=0.25)
+    meters = pm.LocalFrame(*ORIGIN, 30)
+    x, y, z = frame.geodetic2local(*POINT)
+    assert (x / 4, y / 4, z / 4) == approx(meters.geodetic2local(*POINT))
+    assert frame.local2geodetic(x, y, z) == approx(POINT, abs=1e-8)
+    assert frame.local2ecefv(4, 8, 12) == approx(meters.local2ecefv(1, 2, 3))
+    assert frame.ecef2localv(*frame.local2ecefv(1, 2, 3)) == approx((1, 2, 3))
+    assert frame.azimuth == approx(30)
+    assert meters.scale == 1
+
+    for scale in (0, -1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="scale"):
+            pm.LocalFrame(*ORIGIN, scale=scale)
+
+
+@pytest.mark.parametrize("level", [True, False])
+@pytest.mark.parametrize("scale", [1e-3, 1.0, 37.0])
+def test_fit_scale(level, scale):
+    np = pytest.importorskip("numpy")
+    if level:
+        true = pm.LocalFrame(*ORIGIN, 70, scale=scale)
+    else:
+        true = pm.LocalFrame(*ORIGIN, matrix=pm.body2enu_matrix(20, 50, -100), scale=scale)
+    points = np.array([[0, 90, 30, -50, 12], [5, 20, -70, 40, 9], [3, 8, -20, 15, 40.0]]) / scale
+    known = true.local2geodetic(*points)
+
+    frame, miss = pm.LocalFrame.fit(*points, *known, level=level, scale=True)
+    assert frame.scale == approx(scale, rel=1e-8)
+    assert np.array(frame.matrix) == approx(np.array(true.matrix), abs=1e-7)
+    assert miss == approx(np.zeros(5), abs=1e-6)
+    assert np.array(frame.local2geodetic(*points)[:2]) == approx(np.array(known[:2]), abs=1e-10)
+
+    # with errors, no other scale is better
+    known = known[0], known[1], known[2] + np.array([1, -2, 1.5, 0.5, -1])
+    frame, miss = pm.LocalFrame.fit(*points, *known, level=level, scale=True)
+    fixed, more = pm.LocalFrame.fit(*points * frame.scale * 1.01, *known, level=level)
+    assert (more**2).sum() > (miss**2).sum()
+    assert fixed.scale == 1

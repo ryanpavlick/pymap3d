@@ -37,6 +37,9 @@ class LocalFrame:
     z is up, like ``geodetic2enu()``. The axes can also be turned by an azimuth, or found from points
     that are known in both systems, with ``LocalFrame.fit()``.
 
+    Local coordinates are in meters, unless the frame has a ``scale``, such as for a 3D model that was
+    made from photos. They are then in units of ``scale`` meters, and so are local vectors.
+
     An instance can't be modified.
     """
 
@@ -47,6 +50,7 @@ class LocalFrame:
     deg: bool  # angles are in degrees
     origin: tuple  # ECEF coordinates of the origin [meters]
     matrix: tuple  # 3x3 rotation matrix from local axes to ECEF
+    scale: float  # length of a local unit [meters]
 
     def __init__(
         self,
@@ -58,6 +62,7 @@ class LocalFrame:
         deg: bool = True,
         *,
         matrix=None,
+        scale: float = 1.0,
     ):
         """
         Define a local frame by its origin and the direction of its axes
@@ -79,9 +84,13 @@ class LocalFrame:
         matrix : optional
             3x3 rotation matrix from local axes to east, north, up at the origin, in place of
             ``azimuth``, for axes that aren't level
+        scale : float, optional
+            length of a local unit [meters]
         """
 
-        lat0, lon0, h0, azimuth = (float(v) for v in (lat0, lon0, h0, azimuth))
+        lat0, lon0, h0, azimuth, scale = (float(v) for v in (lat0, lon0, h0, azimuth, scale))
+        if not 0 < scale < float("inf"):
+            raise ValueError("scale must be positive")
         ell = resolve_ellipsoid(ell)
 
         if matrix is None:
@@ -104,6 +113,7 @@ class LocalFrame:
             deg=bool(deg),
             origin=tuple(float(v) for v in geodetic2ecef(lat0, lon0, h0, ell, deg=deg)),
             matrix=tuple(tuple(float(v) for v in row) for row in rotation),
+            scale=scale,
         )
 
     def _assign(self, **values) -> None:
@@ -122,6 +132,7 @@ class LocalFrame:
         h,
         *,
         level: bool = True,
+        scale: bool = False,
         ell: Ellipsoid | None = None,
         deg: bool = True,
     ) -> tuple[LocalFrame, Any]:
@@ -129,16 +140,16 @@ class LocalFrame:
         Find the local frame from points that are known in both local and geodetic coordinates
 
         This is the frame with the least sum of squared distances between the two positions of each
-        point. Lengths are not scaled. NumPy is required.
+        point. NumPy is required.
 
         Parameters
         ----------
         x : sequence of float
-            local x of the points [meters]
+            local x of the points [meters, unless ``scale`` is True]
         y : sequence of float
-            local y of the points [meters]
+            local y of the points [meters, unless ``scale`` is True]
         z : sequence of float
-            local z of the points [meters]
+            local z of the points [meters, unless ``scale`` is True]
         lat : sequence of float
             geodetic latitude of the points
         lon : sequence of float
@@ -149,6 +160,8 @@ class LocalFrame:
             the z axis is known to point up at the origin, so only the azimuth and origin are found.
             This needs two points. With ``level=False`` the tilt is found too, which needs three
             points that aren't on a line, and is uncertain if they nearly are.
+        scale : bool, optional
+            the length of a local unit isn't known, and is found too. The default is that it's a meter.
         ell : Ellipsoid, optional
             reference ellipsoid
         deg : bool, optional
@@ -166,6 +179,9 @@ class LocalFrame:
         ----------
         * Kabsch, W. (1976). A solution for the best rotation to relate two sets of vectors. Acta
           Crystallographica A32, 922-923. https://doi.org/10.1107/S0567739476001873
+        * Umeyama, S. (1991). Least-squares estimation of transformation parameters between two point
+          patterns. IEEE Transactions on Pattern Analysis and Machine Intelligence 13(4), 376-380.
+          https://doi.org/10.1109/34.88573
         """
 
         try:
@@ -189,6 +205,14 @@ class LocalFrame:
         local_mean, ecef_mean = local.mean(axis=1), ecef.mean(axis=1)
         a, b = local - local_mean[:, None], ecef - ecef_mean[:, None]
 
+        def unit(matrix) -> float:
+            if not scale:
+                return 1.0
+            size = float((b * (matrix @ a)).sum() / (a**2).sum())
+            if not size > 0:
+                raise ValueError("these points don't determine the scale of the frame")
+            return size
+
         if level:
             # up at the origin depends on where the origin is, which is first taken to be the mean
             origin = ecef_mean
@@ -196,7 +220,7 @@ class LocalFrame:
                 lat0, lon0, _ = ecef2geodetic(*origin.tolist(), **options)
                 enu2ecef = numpy.array(_enu2ecef_rotation(lat0, lon0, deg=deg), dtype=float)
                 matrix = enu2ecef @ _level_rotation(a, enu2ecef.T @ b)
-                last, origin = origin, ecef_mean - matrix @ local_mean
+                last, origin = origin, ecef_mean - unit(matrix) * (matrix @ local_mean)
                 if abs(origin - last).max() < 1e-7:
                     break
         else:
@@ -206,7 +230,7 @@ class LocalFrame:
             # the nearest rotation, not a reflection
             mirror = numpy.diag((1, 1, numpy.sign(numpy.linalg.det(u) * numpy.linalg.det(vt))))
             matrix = u @ mirror @ vt
-            origin = ecef_mean - matrix @ local_mean
+            origin = ecef_mean - unit(matrix) * (matrix @ local_mean)
 
         lat0, lon0, h0 = (float(v) for v in ecef2geodetic(*origin.tolist(), **options))
 
@@ -219,10 +243,11 @@ class LocalFrame:
             deg=bool(deg),
             origin=tuple(origin.tolist()),
             matrix=tuple(tuple(row) for row in matrix.tolist()),
+            scale=unit(matrix),
         )
 
         miss = numpy.full(known.shape, nan)
-        found = matrix @ local + origin[:, None]
+        found = frame.scale * (matrix @ local) + origin[:, None]
         miss[known] = numpy.sqrt(((found - ecef) ** 2).sum(axis=0))
 
         return frame, miss
@@ -261,11 +286,11 @@ class LocalFrame:
         Results
         -------
         x : array-like float
-            local x [meters]
+            local x [meters, or units of ``scale``]
         y : array-like float
-            local y [meters]
+            local y [meters, or units of ``scale``]
         z : array-like float
-            local z [meters]
+            local z [meters, or units of ``scale``]
         """
 
         lat, lon, h = doubles(lat, lon, h)
@@ -278,11 +303,11 @@ class LocalFrame:
         Parameters
         ----------
         x : array-like float
-            local x [meters]
+            local x [meters, or units of ``scale``]
         y : array-like float
-            local y [meters]
+            local y [meters, or units of ``scale``]
         z : array-like float
-            local z [meters]
+            local z [meters, or units of ``scale``]
 
         Results
         -------
@@ -314,11 +339,11 @@ class LocalFrame:
         Results
         -------
         x : array-like float
-            local x [meters]
+            local x [meters, or units of ``scale``]
         y : array-like float
-            local y [meters]
+            local y [meters, or units of ``scale``]
         z : array-like float
-            local z [meters]
+            local z [meters, or units of ``scale``]
         """
 
         x, y, z = doubles(x, y, z)
@@ -333,11 +358,11 @@ class LocalFrame:
         Parameters
         ----------
         x : array-like float
-            local x [meters]
+            local x [meters, or units of ``scale``]
         y : array-like float
-            local y [meters]
+            local y [meters, or units of ``scale``]
         z : array-like float
-            local z [meters]
+            local z [meters, or units of ``scale``]
 
         Results
         -------
@@ -374,7 +399,7 @@ class LocalFrame:
             local z component
         """
 
-        return _rotate(_transpose3(self.matrix), u, v, w)
+        return tuple(c / self.scale for c in _rotate(_transpose3(self.matrix), u, v, w))
 
     def local2ecefv(self, x: FloatLike, y: FloatLike, z: FloatLike) -> tuple:
         """
@@ -399,7 +424,7 @@ class LocalFrame:
             z ECEF component
         """
 
-        return _rotate(self.matrix, x, y, z)
+        return tuple(c * self.scale for c in _rotate(self.matrix, x, y, z))
 
 
 def _level_rotation(a, b):

@@ -213,6 +213,9 @@ if TYPE_CHECKING:
         point_in_polygon,
     )
     from .triangulation import resection, triangulate
+    from .trilateration import trilaterate
+    from .utm import geodetic2utm, utm2geodetic, utm_zone
+    from .navigation import earth_rate, transport_rate
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .camera import camera2pixel, pixel2camera
     from .encounters import closest_approach
@@ -282,6 +285,12 @@ _LAZY = {
     "scircle2": "tracks",
     "track1": "tracks",
     "triangulate": "triangulation",
+    "trilaterate": "trilateration",
+    "geodetic2utm": "utm",
+    "utm2geodetic": "utm",
+    "utm_zone": "utm",
+    "earth_rate": "navigation",
+    "transport_rate": "navigation",
     "point_in_polygon": "polygons",
     "path_in_polygon": "polygons",
     "path_polygon_crossings": "polygons",
@@ -325,6 +334,12 @@ __all__ = [
     "pixel2camera",
     "closest_approach",
     "resection",
+    "trilaterate",
+    "geodetic2utm",
+    "utm2geodetic",
+    "utm_zone",
+    "earth_rate",
+    "transport_rate",
     "signal_path",
     "geodetic2text",
     "text2geodetic",
