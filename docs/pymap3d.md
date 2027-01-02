@@ -13,6 +13,7 @@
 | `pymap3d.angles` | wrap and subtract angles |
 | `pymap3d.polygons` | points and paths inside a polygon, and distance to it |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
+| `pymap3d.signals` | distance that a signal from a satellite travels while the Earth turns |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
 | `pymap3d.triangulation` | position from directions measured at two or more places |
 | `pymap3d.itrf` | versions of ITRF and WGS84, motion of plates |

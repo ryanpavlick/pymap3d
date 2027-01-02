@@ -53,6 +53,8 @@ Check these before upgrading from 3.2.0.
 * Partial derivatives of conversions, for filters, least squares and uncertainty:
   `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
   `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
+* Correction for the rotation of the Earth while a signal travels from or to a satellite (Sagnac):
+  `signal_path()`.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.

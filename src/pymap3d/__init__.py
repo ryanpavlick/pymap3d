@@ -207,6 +207,7 @@ if TYPE_CHECKING:
     )
     from .triangulation import triangulate
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
+    from .signals import signal_path
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
@@ -258,6 +259,7 @@ _LAZY = {
     "aer2ecef_state": "rates",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
+    "signal_path": "signals",
     "ellipse1": "tracks",
     "scircle1": "tracks",
     "scircle2": "tracks",
@@ -302,6 +304,7 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "signal_path",
     "apparent_elevation",
     "true_elevation",
     "path_length",

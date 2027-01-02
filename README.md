@@ -183,6 +183,19 @@ about a degree of the horizon. For other conditions or planets, `atmosphere` can
 refractivity (refractive index - 1) at zero altitude and the altitude in meters over which it falls by a
 factor of e.
 
+### Signals from satellites
+
+A GPS signal travels for about 0.07 seconds, in which the Earth turns. This corrects the position of the
+satellite, and the distance to it by up to about 40 meters:
+
+```python
+x0, y0, z0 = pm.geodetic2ecef(lat0, lon0, h0)
+x, y, z, distance = pm.signal_path(x, y, z, x0, y0, z0)
+```
+
+The first `x, y, z` are the ECEF position of the satellite when the signal leaves it. Use `uplink=True`
+for a signal from the ground to a satellite.
+
 ### Paths
 
 How far an aircraft is from its planned route, and how far along it:
@@ -322,6 +335,7 @@ azel2radec radec2azel
 ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
+signal_path
 path_length path_points path_nearest geodetic2path path2geodetic
 LocalFrame
 wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
