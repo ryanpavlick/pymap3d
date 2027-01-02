@@ -199,6 +199,19 @@ north, east, below = pm.body2ned(forward, right, down, yaw, pitch, roll)
 The API documentation of `pymap3d.camera` has examples of where that is on the ground, also with a
 terrain model.
 
+### Signals from satellites
+
+A GPS signal travels for about 0.07 seconds, in which the Earth turns. This corrects the position of the
+satellite, and the distance to it by up to about 40 meters:
+
+```python
+x0, y0, z0 = pm.geodetic2ecef(lat0, lon0, h0)
+x, y, z, distance = pm.signal_path(x, y, z, x0, y0, z0)
+```
+
+The first `x, y, z` are the ECEF position of the satellite when the signal leaves it. Use `uplink=True`
+for a signal from the ground to a satellite.
+
 ### Paths
 
 How far an aircraft is from its planned route, and how far along it:
@@ -346,6 +359,7 @@ quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
 point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
+triangulate resection trilaterate
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
          aer2ecef_jacobian ecef2aer_jacobian
 rotate_covariance aer2enu_covariance dop
@@ -356,6 +370,7 @@ ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
 pixel2camera camera2pixel
+signal_path
 path_length path_points path_nearest path_simplify geodetic2path path2geodetic
 closest_approach
 geodetic2text text2geodetic
@@ -577,6 +592,45 @@ An airspace also has a floor and a ceiling. Altitudes are above the ellipsoid:
 lat, lon, along, entering, alt = pm.path_polygon_crossings(
     lats, lons, poly_lats, poly_lons, alts=alts, floor=2000, ceiling=4000
 )
+```
+
+### Position from directions
+
+From the azimuth and elevation of a target as seen from two or more places. `miss` tells how well the
+lines of sight meet:
+
+```python
+lat, lon, alt, miss = pm.triangulate(site_lats, site_lons, site_alts, az, el)
+```
+
+The other way around, where an observer is who sees three or more landmarks. Directions can be from any
+zero, such as the heading of a boat, which is found too:
+
+```python
+lat, lon, heading, miss = pm.resection(landmark_lats, landmark_lons, directions)
+```
+
+### Position from distances or arrival times
+
+From the distances to three or more stations:
+
+```python
+lat, lon, alt, _, miss = pm.trilaterate(site_lats, site_lons, site_alts, distances)
+```
+
+Or from the times that a signal arrives at four or more stations (TDOA, multilateration). Pseudoranges of
+GPS satellites work the same way:
+
+```python
+ranges = (arrival_times - arrival_times.min()) * 299792458
+lat, lon, alt, error, miss = pm.trilaterate(site_lats, site_lons, site_alts, ranges, offset=True)
+```
+
+For a target on the ground, give its altitude if it is known. Ranges from other places on the ground don't
+tell it well:
+
+```python
+lat, lon, alt, _, miss = pm.trilaterate(site_lats, site_lons, site_alts, distances, alt=250)
 ```
 
 ### Uncertainty

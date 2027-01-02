@@ -46,11 +46,18 @@ Check these before upgrading from 3.2.0.
   `point_in_polygon()`; where a path enters and leaves, `path_polygon_crossings()`, `path_in_polygon()`;
   and how near it passes, `path_polygon_distance()`. Where a path with altitude enters and leaves an
   airspace, with `floor` and `ceiling`.
+* Position from azimuth and elevation measured at two or more places: `triangulate()`.
+* Position and heading of an observer from horizontal directions to three or more landmarks:
+  `resection()`.
+* Position from distances to three or more stations, or from arrival times of a signal at four or more
+  (TDOA, and pseudoranges of satellite navigation): `trilaterate()`. Give `alt` for targets of known altitude.
 * Partial derivatives of conversions, for filters, least squares and uncertainty:
   `geodetic2ecef_jacobian()`, `ecef2geodetic_jacobian()`, `aer2enu_jacobian()`, `enu2aer_jacobian()`,
   `aer2ecef_jacobian()`, `ecef2aer_jacobian()`.
 * Direction that a pixel of a camera looks in, and back, with lens distortion as in OpenCV:
   `pixel2camera()`, `camera2pixel()`.
+* Correction for the rotation of the Earth while a signal travels from or to a satellite (Sagnac):
+  `signal_path()`.
 * NWU and SEZ local frames: `pymap3d.nwu`, `pymap3d.sez`.
 * Body frame transforms from yaw, pitch and roll: `pymap3d.body`.
 * Attitude quaternions to and from yaw, pitch and roll: `quaternion2ypr()`, `ypr2quaternion()`.

@@ -28,6 +28,7 @@ from pymap3d.crossings import gcxsc
 from pymap3d.los import horizon, lookAtSpheroid, reflection_point, tangent_point
 from pymap3d.lox import loxodrome_direct, loxodrome_inverse
 from pymap3d.lvlh import ecef2lvlh_matrix, ecef2vnb_matrix
+from pymap3d.karney import geodesic_inverse
 from pymap3d.paths import (
     geodetic2path,
     path2geodetic,
@@ -39,6 +40,8 @@ from pymap3d.paths import (
 from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polygon_distance
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
+from pymap3d.triangulation import resection, triangulate
+from pymap3d.trilateration import trilaterate
 from pymap3d.vincenty import track2, vdist
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -608,6 +611,102 @@ def camera_terrain():
     return fig
 
 
+def triangulation():
+    """Lines of sight from three places, seen from above"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.4))
+    lat0, lon0 = 50, 10
+    sites = np.array(((-30e3, -20e3, 0), (5e3, -32e3, 0), (38e3, -12e3, 0)))
+    target = np.array((4e3, 18e3, 20e3))
+    lat, lon, alt = pm.enu2geodetic(*sites.T, lat0, lon0, 0)
+    az, el, _ = pm.geodetic2aer(*pm.enu2geodetic(*target, lat0, lon0, 0), lat, lon, alt)
+    az = az + np.array((3, -3, 3.5))
+    for i, (site, a) in enumerate(zip(sites, np.radians(az))):
+        far = site[:2] + 62e3 * np.array((np.sin(a), np.cos(a)))
+        ax.plot(
+            *(np.array((site[:2], far)).T / 1e3),
+            color=BLUE,
+            lw=1.5,
+            label="" if i else "line of sight",
+        )
+    ax.plot(*(sites[:, :2].T / 1e3), "^", color=INK, ms=9, label="observer")
+    found = pm.geodetic2enu(*triangulate(lat, lon, alt, az, el)[:3], lat0, lon0, 0)
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="triangulate()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]", xlim=(-36, 44), ylim=(-36, 30))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
+def resection_circles():
+    """An observer, three landmarks, and the circles that the angles between them give"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.8))
+    lat0, lon0 = 50, 10
+    marks = np.array(((-18e3, 9e3), (1e3, 14e3), (20e3, 4e3)))
+    place = np.array((3e3, -12e3))
+    lats, lons, _ = pm.enu2geodetic(*marks.T, 0, lat0, lon0, 0)
+    here = pm.enu2geodetic(*place, 0, lat0, lon0, 0)
+    _, directions, _ = geodesic_inverse(*here[:2], lats, lons)
+    found = pm.geodetic2enu(*resection(lats, lons, directions - 30)[:2], 0, lat0, lon0, 0)
+    for i in (0, 1):
+        # the center is at the same distance from the landmarks and the observer
+        a, b = marks[i], marks[i + 1]
+        center = np.linalg.solve(
+            2 * np.array((b - a, place - a)), (b @ b - a @ a, place @ place - a @ a)
+        )
+        radius = np.linalg.norm(a - center)
+        turn = np.linspace(0, 2 * np.pi, 200)
+        ax.plot(
+            (center[0] + radius * np.cos(turn)) / 1e3,
+            (center[1] + radius * np.sin(turn)) / 1e3,
+            "--",
+            color=GRAY,
+            lw=1.2,
+            label="" if i else "same angle",
+        )
+    for i, mark in enumerate(marks):
+        line = np.array((found[:2], mark)).T / 1e3
+        ax.plot(*line, color=BLUE, lw=1.5, label="" if i else "direction")
+    ax.plot(*(marks.T / 1e3), "^", color=INK, ms=9, label="landmark")
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="resection()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4)
+    return fig
+
+
+def trilateration():
+    """Circles around three stations, which meet at the target"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.8))
+    lat0, lon0 = 50, 10
+    sites = np.array(((-20e3, -8e3, 0), (22e3, -14e3, 0), (6e3, 24e3, 0)))
+    target = np.array((3e3, 2e3, 200))
+    lat, lon, alt = pm.enu2geodetic(*sites.T, lat0, lon0, 0)
+    srange = np.linalg.norm(sites - target, axis=1)
+    found = pm.geodetic2enu(*trilaterate(lat, lon, alt, srange)[:3], lat0, lon0, 0)
+    turn = np.linspace(0, 2 * np.pi, 200)
+    for i, (site, r) in enumerate(zip(sites, srange)):
+        ax.plot(
+            (site[0] + r * np.cos(turn)) / 1e3,
+            (site[1] + r * np.sin(turn)) / 1e3,
+            color=BLUE,
+            lw=1.5,
+            label="" if i else "measured distance",
+        )
+        ax.plot(*(np.array((site, target))[:, :2].T / 1e3), ":", color=GRAY, lw=1.2)
+    ax.plot(*(sites[:, :2].T / 1e3), "^", color=INK, ms=9, label="station")
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="trilaterate()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
 def orbit_axes():
     """LVLH and VNB axes on an eccentric orbit, in the plane of the orbit"""
     fig, ax = drawing(5.6, 4.4)
@@ -768,6 +867,9 @@ FIGURES = {
     "polygon": polygon,
     "airspace": airspace,
     "camera_terrain": camera_terrain,
+    "triangulation": triangulation,
+    "resection": resection_circles,
+    "trilateration": trilateration,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,
     "sky": sky,

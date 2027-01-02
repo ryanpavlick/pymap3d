@@ -40,3 +40,11 @@ def test_same_as_double(func, columns, dtype):
     expected = run("float64")
     assert run(dtype) == pytest.approx(expected, rel=1e-12, abs=1e-8)
     assert run(dtype, 0) == pytest.approx(expected[..., 0], rel=1e-12, abs=1e-8)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "int32"])
+def test_triangulate(dtype):
+    values = [[42, 43], [-82, -81], [0, 100], [45, 200], [20, 10]]
+    expected = pm.triangulate(*values)
+    found = pm.triangulate(*(np.array(v, dtype=dtype) for v in values))
+    assert found == pytest.approx(expected, rel=1e-12, abs=1e-8)
