@@ -6,7 +6,7 @@ from math import pi, tau
 
 from .ecef import ecef2enu, enu2ecef
 from .ellipsoid import Ellipsoid
-from .enu import enu2geodetic, geodetic2enu
+from .enu import aer2enu, enu2aer, enu2geodetic, geodetic2enu
 from .frames import (
     _body2ecef_rotation,
     _body2enu_rotation,
@@ -26,7 +26,7 @@ from .mathfun import atan2, cos, degrees, hypot, sin
 from .ned import ecef2ned, ned2ecef, ned2geodetic, geodetic2ned
 from .nwu import ecef2nwu, geodetic2nwu, nwu2ecef, nwu2geodetic
 from .sez import ecef2sez, geodetic2sez, sez2ecef, sez2geodetic
-from .utils import unwrap_scalar
+from .utils import sequence2array, unwrap_scalar
 
 __all__ = [
     "body_matrix",
@@ -53,6 +53,10 @@ __all__ = [
     "body2ecefv",
     "geodetic2body",
     "body2geodetic",
+    "ecef2bodyaer",
+    "bodyaer2ecef",
+    "geodetic2bodyaer",
+    "bodyaer2geodetic",
 ]
 
 
@@ -1164,3 +1168,241 @@ def body2geodetic(
         return nwu2geodetic(n, w, u, lat0, lon0, h0, ell, deg=deg)
 
     raise ValueError("frame must be one of 'ned', 'enu', 'sez', or 'nwu'")
+
+
+def ecef2bodyaer(
+    x,
+    y,
+    z,
+    lat0,
+    lon0,
+    h0,
+    yaw,
+    pitch,
+    roll,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    ECEF coordinates of a target to its direction and range as seen from a vehicle
+
+    Azimuth and elevation are relative to the nose and wings of the vehicle, not to north and the
+    horizon.
+
+    Parameters
+    ----------
+    x : array-like float
+        x ECEF coordinate of the target [meters]
+    y : array-like float
+        y ECEF coordinate of the target [meters]
+    z : array-like float
+        z ECEF coordinate of the target [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        geodetic longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Returns
+    -------
+    az : array-like float
+        azimuth from the nose, clockwise as seen from above the vehicle: 90 degrees is right
+    el : array-like float
+        elevation above the plane of the nose and wings. Positive is toward the top of the vehicle.
+    srange : array-like float
+        slant range [meters]
+    """
+
+    xb, yb, zb = ecef2body(x, y, z, lat0, lon0, h0, yaw, pitch, roll, ell, deg=deg)
+
+    return enu2aer(yb, xb, -zb, deg=deg)
+
+
+def bodyaer2ecef(
+    az,
+    el,
+    srange,
+    lat0,
+    lon0,
+    h0,
+    yaw,
+    pitch,
+    roll,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    Direction and range of a target as seen from a vehicle to ECEF coordinates
+
+    Azimuth and elevation are relative to the nose and wings of the vehicle, not to north and the
+    horizon.
+
+    Parameters
+    ----------
+    az : array-like float
+        azimuth from the nose, clockwise as seen from above the vehicle: 90 degrees is right
+    el : array-like float
+        elevation above the plane of the nose and wings. Positive is toward the top of the vehicle.
+    srange : array-like float
+        slant range [meters]. ValueError is raised if negative.
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        geodetic longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Returns
+    -------
+    x : array-like float
+        x ECEF coordinate of the target [meters]
+    y : array-like float
+        y ECEF coordinate of the target [meters]
+    z : array-like float
+        z ECEF coordinate of the target [meters]
+    """
+
+    az, el, srange = sequence2array(az, el, srange)
+    right, forward, up = aer2enu(az, el, srange, deg=deg)
+
+    return body2ecef(forward, right, -up, lat0, lon0, h0, yaw, pitch, roll, ell, deg=deg)
+
+
+def geodetic2bodyaer(
+    lat,
+    lon,
+    h,
+    lat0,
+    lon0,
+    h0,
+    yaw,
+    pitch,
+    roll,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    Geodetic coordinates of a target to its direction and range as seen from a vehicle
+
+    Azimuth and elevation are relative to the nose and wings of the vehicle, not to north and the
+    horizon.
+
+    Parameters
+    ----------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        geodetic longitude of the target
+    h : array-like float
+        altitude of the target above the ellipsoid [meters]
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        geodetic longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Returns
+    -------
+    az : array-like float
+        azimuth from the nose, clockwise as seen from above the vehicle: 90 degrees is right
+    el : array-like float
+        elevation above the plane of the nose and wings. Positive is toward the top of the vehicle.
+    srange : array-like float
+        slant range [meters]
+    """
+
+    xb, yb, zb = geodetic2body(lat, lon, h, lat0, lon0, h0, yaw, pitch, roll, ell, deg=deg)
+
+    return enu2aer(yb, xb, -zb, deg=deg)
+
+
+def bodyaer2geodetic(
+    az,
+    el,
+    srange,
+    lat0,
+    lon0,
+    h0,
+    yaw,
+    pitch,
+    roll,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+) -> tuple:
+    """
+    Direction and range of a target as seen from a vehicle to geodetic coordinates
+
+    Azimuth and elevation are relative to the nose and wings of the vehicle, not to north and the
+    horizon.
+
+    Parameters
+    ----------
+    az : array-like float
+        azimuth from the nose, clockwise as seen from above the vehicle: 90 degrees is right
+    el : array-like float
+        elevation above the plane of the nose and wings. Positive is toward the top of the vehicle.
+    srange : array-like float
+        slant range [meters]. ValueError is raised if negative.
+    lat0 : array-like float
+        geodetic latitude of the vehicle
+    lon0 : array-like float
+        geodetic longitude of the vehicle
+    h0 : array-like float
+        altitude of the vehicle above the ellipsoid [meters]
+    yaw : array-like float
+        yaw (heading), clockwise from north, positive to the right
+    pitch : array-like float
+        pitch, positive nose up
+    roll : array-like float
+        roll, positive right wing down
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input/output  (False: radians in/out)
+
+    Returns
+    -------
+    lat : array-like float
+        geodetic latitude of the target
+    lon : array-like float
+        geodetic longitude of the target
+    h : array-like float
+        altitude of the target above the ellipsoid [meters]
+    """
+
+    az, el, srange = sequence2array(az, el, srange)
+    right, forward, up = aer2enu(az, el, srange, deg=deg)
+
+    return body2geodetic(forward, right, -up, lat0, lon0, h0, yaw, pitch, roll, ell, deg=deg)

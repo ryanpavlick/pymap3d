@@ -30,6 +30,10 @@ from typing import TYPE_CHECKING
 
 from .aer import aer2ecef, aer2geodetic, ecef2aer, geodetic2aer
 from .body import (
+    bodyaer2ecef,
+    bodyaer2geodetic,
+    ecef2bodyaer,
+    geodetic2bodyaer,
     body2ecef,
     body2ecefv,
     body2enu,
@@ -183,6 +187,23 @@ if TYPE_CHECKING:
         quaternion_rotate,
         ypr2quaternion,
     )
+    from .gravity import altitude2geopotential, geopotential2altitude, normal_gravity
+    from .itrf import itrf2itrf, plate_velocity
+    from .jacobian import (
+        aer2ecef_jacobian,
+        aer2enu_jacobian,
+        ecef2aer_jacobian,
+        ecef2geodetic_jacobian,
+        enu2aer_jacobian,
+        geodetic2ecef_jacobian,
+    )
+    from .polygons import (
+        path_in_polygon,
+        path_polygon_crossings,
+        path_polygon_distance,
+        point_in_polygon,
+    )
+    from .triangulation import triangulate
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
@@ -231,6 +252,22 @@ _LAZY = {
     "scircle1": "tracks",
     "scircle2": "tracks",
     "track1": "tracks",
+    "triangulate": "triangulation",
+    "point_in_polygon": "polygons",
+    "path_in_polygon": "polygons",
+    "path_polygon_crossings": "polygons",
+    "path_polygon_distance": "polygons",
+    "itrf2itrf": "itrf",
+    "plate_velocity": "itrf",
+    "normal_gravity": "gravity",
+    "altitude2geopotential": "gravity",
+    "geopotential2altitude": "gravity",
+    "geodetic2ecef_jacobian": "jacobian",
+    "ecef2geodetic_jacobian": "jacobian",
+    "aer2enu_jacobian": "jacobian",
+    "enu2aer_jacobian": "jacobian",
+    "aer2ecef_jacobian": "jacobian",
+    "ecef2aer_jacobian": "jacobian",
 }
 
 __all__ = [
@@ -260,6 +297,22 @@ __all__ = [
     "path_length",
     "path_nearest",
     "path_points",
+    "triangulate",
+    "point_in_polygon",
+    "path_in_polygon",
+    "path_polygon_crossings",
+    "path_polygon_distance",
+    "itrf2itrf",
+    "plate_velocity",
+    "normal_gravity",
+    "altitude2geopotential",
+    "geopotential2altitude",
+    "geodetic2ecef_jacobian",
+    "ecef2geodetic_jacobian",
+    "aer2enu_jacobian",
+    "enu2aer_jacobian",
+    "aer2ecef_jacobian",
+    "ecef2aer_jacobian",
     "ecef2lvlh_matrix",
     "lvlh2ecef_matrix",
     "ecef2vnb_matrix",
@@ -304,6 +357,10 @@ __all__ = [
     "body2ecefv",
     "geodetic2body",
     "body2geodetic",
+    "ecef2bodyaer",
+    "bodyaer2ecef",
+    "geodetic2bodyaer",
+    "bodyaer2geodetic",
     "ecef2enu",
     "ecef2enuv",
     "ground_track_velocity",

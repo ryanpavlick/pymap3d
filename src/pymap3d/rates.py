@@ -10,7 +10,8 @@ from .ecef import ecef2enu, ecef2enuv
 from .ellipsoid import Ellipsoid
 from .enu import aer2enu, enu2aer, enu2ecefv
 from .los import _where
-from .mathfun import cos, degrees, hypot, radians, sin
+from .mathfun import cos, degrees, hypot, radians, sin, tan
+from .rcurve import meridian, transverse
 from .utils import match_shapes, sequence2array, unwrap_scalar
 
 __all__ = ["enu2aer_state", "aer2enu_state", "ecef2aer_state", "aer2ecef_state"]
@@ -189,12 +190,13 @@ def ecef2aer_state(
     h0: FloatLike,
     ell: Ellipsoid | None = None,
     deg: bool = True,
+    *,
+    velocity0: tuple | None = None,
 ) -> tuple:
     """
     ECEF position and velocity to azimuth, elevation, slant range and their rates of change
 
-    The observer doesn't move relative to the Earth. For a satellite in ECI or TEME, use
-    ``eci2ecef_state()`` or ``teme2ecef_state()`` first.
+    For a satellite in ECI or TEME, use ``eci2ecef_state()`` or ``teme2ecef_state()`` first.
 
     Parameters
     ----------
@@ -220,6 +222,9 @@ def ecef2aer_state(
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    velocity0 : tuple, optional
+        x, y and z ECEF components of the observer's velocity [meters/second], if it moves relative to
+        the Earth
 
     Returns
     -------
@@ -238,6 +243,9 @@ def ecef2aer_state(
 
     Rates are NaN for a target straight up or down, or at the observer, as in ``enu2aer_state()``.
 
+    The rates of azimuth and elevation are relative to north and the horizon at the observer, also if it
+    moves. They don't include the turning of a vehicle.
+
     References
     ----------
     * Vallado, D. A. (2013). Fundamentals of Astrodynamics and Applications, 4th ed. Microcosm
@@ -249,7 +257,12 @@ def ecef2aer_state(
     )
 
     e, n, u = ecef2enu(x, y, z, lat0, lon0, h0, ell, deg=deg)
+    if velocity0 is not None:
+        vx, vy, vz = (v - v0 for v, v0 in zip((vx, vy, vz), sequence2array(*velocity0)))
     ve, vn, vu = ecef2enuv(vx, vy, vz, lat0, lon0, deg=deg)
+    if velocity0 is not None:
+        turn = _turning(e, n, u, velocity0, lat0, lon0, h0, ell, deg)
+        ve, vn, vu = (v - t for v, t in zip((ve, vn, vu), turn))
 
     return enu2aer_state(e, n, u, ve, vn, vu, deg=deg)
 
@@ -266,11 +279,11 @@ def aer2ecef_state(
     h0: FloatLike,
     ell: Ellipsoid | None = None,
     deg: bool = True,
+    *,
+    velocity0: tuple | None = None,
 ) -> tuple:
     """
     Azimuth, elevation, slant range and their rates of change to ECEF position and velocity
-
-    The observer doesn't move relative to the Earth.
 
     Parameters
     ----------
@@ -296,6 +309,9 @@ def aer2ecef_state(
         reference ellipsoid
     deg : bool, optional
         degrees input  (False: radians in)
+    velocity0 : tuple, optional
+        x, y and z ECEF components of the observer's velocity [meters/second], if it moves relative to
+        the Earth
 
     Returns
     -------
@@ -325,4 +341,27 @@ def aer2ecef_state(
     position = aer2ecef(az, el, srange, lat0, lon0, h0, ell, deg=deg)
     _, _, _, ve, vn, vu = aer2enu_state(az, el, srange, az_rate, el_rate, range_rate, deg=deg)
 
-    return unwrap_scalar(*position, *enu2ecefv(ve, vn, vu, lat0, lon0, deg=deg))
+    if velocity0 is not None:
+        e, n, u = aer2enu(az, el, srange, deg=deg)
+        turn = _turning(e, n, u, velocity0, lat0, lon0, h0, ell, deg)
+        ve, vn, vu = (v + t for v, t in zip((ve, vn, vu), turn))
+    velocity = enu2ecefv(ve, vn, vu, lat0, lon0, deg=deg)
+    if velocity0 is not None:
+        velocity = tuple(v + v0 for v, v0 in zip(velocity, sequence2array(*velocity0)))
+
+    return unwrap_scalar(*position, *velocity)
+
+
+def _turning(e, n, u, velocity0: tuple, lat0, lon0, h0, ell, deg: bool) -> tuple:
+    """Velocity of a point that is fixed to the east, north, up axes of a moving observer"""
+
+    vx, vy, vz = sequence2array(*velocity0)
+    east, north, _ = ecef2enuv(vx, vy, vz, lat0, lon0, deg=deg)
+    if deg:
+        lat0 = radians(lat0)
+    across = transverse(lat0, ell, deg=False) + h0
+    # rotation of the axes [radians/second]
+    we, wn = -north / (meridian(lat0, ell, deg=False) + h0), east / across
+    wu = wn * tan(lat0)
+
+    return wn * u - wu * n, wu * e - we * u, we * n - wn * e
