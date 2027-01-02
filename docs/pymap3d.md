@@ -1,3 +1,18 @@
+## Tutorials
+
+Each does a whole task, together with other packages.
+
+| Tutorial | Other packages |
+|---|---|
+| [When can I see the space station?](tutorials/01_satellite_passes.html) | sgp4, Skyfield, pandas, Cartopy |
+| [Flight tracks, airspaces and closest approach](tutorials/02_flight_tracks.html) | pandas, Cartopy |
+| [Locate an aircraft from arrival times of its signal](tutorials/03_aircraft_location.html) | SciPy |
+| [Put weather radar data on a map](tutorials/04_weather_radar.html) | Py-ART, Cartopy |
+| [Where on the ground is this pixel?](tutorials/05_camera_terrain.html) | rasterio, SciPy, GeoPandas |
+| [A building site in local coordinates](tutorials/06_local_site.html) | Shapely, GeoPandas |
+| [Combine GPS with motion sensors](tutorials/07_gps_inertial.html) | FilterPy, SciPy, pandas |
+| [Line up a laser scan with the real world](tutorials/08_laser_scan.html) | laspy, pyproj, Open3D |
+
 ## Where to find things
 
 | Module | What it is for |
@@ -28,8 +43,6 @@
 
 Most functions are available directly, such as `pymap3d.geodetic2ecef()`. Some are only in their
 module, such as `pymap3d.los.lookAtSpheroid()`.
-
-Tutorial notebooks in the directory `Examples/notebooks` of the repository show whole tasks, together with other packages.
 
 ![Globe with ECEF axes x, y, z from its center, and the axes east, north, up at a point of its surface](figures/axes.svg)
 

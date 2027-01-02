@@ -5,13 +5,15 @@ Build the HTML API documentation with pdoc
     python scripts/build_docs.py
 
 The default output directory is "site", which Git ignores. Text, equations and figures in the "docs"
-directory are added to the pages of the modules. Equations are drawn by MathJax, which the browser
+directory are added to the pages of the modules. The notebooks in Examples/notebooks become pages too, with
+the results that are saved in them: they aren't run. Equations are drawn by MathJax, which the browser
 downloads, so they need an internet connection.
 """
 
 from __future__ import annotations
 
 import argparse
+import html
 import importlib
 import inspect
 import pkgutil
@@ -32,7 +34,20 @@ DEVELOPMENT = """
 > [official documentation](https://geospace-code.github.io/pymap3d/).
 """.strip()
 
-DOCS = Path(__file__).resolve().parents[1] / "docs"
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+NOTEBOOKS = ROOT / "Examples" / "notebooks"
+
+# above each notebook
+NOTEBOOK_HEADER = """
+<style>
+  body.jp-Notebook {{ max-width: 1000px; margin: 0 auto; }}
+  .back {{ font: 14px system-ui, sans-serif; padding: 12px 0; }}
+  .back a {{ color: #2a5db0; text-decoration: underline; }}
+</style>
+<nav class="back"><a href="../pymap3d.html">PyMap3D documentation</a> ·
+<a href="{name}" download>Download this notebook</a>{data}</nav>
+"""
 
 # some docstrings use the heading "Results", but numpydoc only recognizes "Returns"
 RESULTS = re.compile(r"^([ \t]*)Results[ \t]*\n[ \t]*-{3,}[ \t]*$", re.MULTILINE)
@@ -92,6 +107,29 @@ def add_guide(name: str, module) -> None:
         module.__doc__ = f"{inspect.cleandoc(module.__doc__ or '')}\n\n{text}"
 
 
+def make_tutorials(output: Path) -> int:
+    """Write each notebook as a page, and a copy to download"""
+    import nbformat
+    from nbconvert import HTMLExporter
+
+    output.mkdir(parents=True, exist_ok=True)
+    exporter = HTMLExporter()
+    files = sorted(NOTEBOOKS.glob("*.ipynb"))
+    for file in files:
+        text = file.read_text(encoding="utf-8")
+        notebook = nbformat.reads(text, as_version=4)
+        title = notebook.cells[0].source.partition("\n")[0].lstrip("# ")
+        page, _ = exporter.from_notebook_node(notebook, {"metadata": {"name": html.escape(title)}})
+        data = " (it also needs the files in Examples/notebooks/data)" if "data/" in text else ""
+        header = NOTEBOOK_HEADER.format(name=file.name, data=data)
+        page, count = re.subn(r"<body[^>]*>", lambda m: m[0] + header, page, count=1)
+        if not count:
+            raise ValueError(f"{file.name}: no body in the page")
+        (output / file.with_suffix(".html").name).write_text(page, encoding="utf-8")
+        (output / file.name).write_text(text, encoding="utf-8")
+    return len(files)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Build the HTML API documentation")
     p.add_argument("-o", "--output", type=Path, default=Path("site"))
@@ -115,7 +153,8 @@ def main() -> None:
     pdoc.render.configure(docformat="numpy", math=True, footer_text=f"pymap3d {version}")
     pdoc.pdoc(*names, output_directory=output)
     make_figures(output / "figures")
-    print(f"Documented {len(names)} modules in {output.resolve()}")
+    count = make_tutorials(output / "tutorials")
+    print(f"Documented {len(names)} modules, and {count} notebooks, in {output.resolve()}")
 
 
 if __name__ == "__main__":
