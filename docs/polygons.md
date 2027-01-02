@@ -19,3 +19,7 @@ the ellipsoid as in `pymap3d.crossings`. The middle of each part between two cro
 
 **Distance.** If a path doesn't meet a polygon, the shortest distance is at a corner of one of them, so it is the
 least of the distances from `pymap3d.paths.path_nearest()` for all corners.
+
+**Floor and ceiling.** With altitudes, a path may also enter and leave from below or above.
+
+![Side view of a path that climbs over an airspace and descends into it, with the parts inside highlighted](figures/airspace.svg)

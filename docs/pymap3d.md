@@ -10,12 +10,13 @@
 | `pymap3d.body` `pymap3d.quaternion` `pymap3d.lvlh` | axes of vehicles and orbits |
 | `pymap3d.karney` `pymap3d.vincenty` `pymap3d.lox` | distance and azimuth between points |
 | `pymap3d.tracks` `pymap3d.paths` `pymap3d.crossings` `pymap3d.area` | tracks, circles, paths, crossings and areas |
-| `pymap3d.angles` | wrap and subtract angles |
-| `pymap3d.polygons` | points and paths inside a polygon, and distance to it |
+| `pymap3d.encounters` | when two moving objects are nearest to each other |
+| `pymap3d.angles` `pymap3d.text` | wrap and subtract angles, latitude and longitude as text |
+| `pymap3d.polygons` | points and paths inside a polygon or airspace, and distance to it |
 | `pymap3d.los` `pymap3d.refraction` | lines of sight, the horizon, bending by the atmosphere |
 | `pymap3d.signals` | distance that a signal from a satellite travels while the Earth turns |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
-| `pymap3d.triangulation` | position from directions measured at two or more places |
+| `pymap3d.triangulation` | position from directions measured at two or more places, or to three or more landmarks |
 | `pymap3d.itrf` | versions of ITRF and WGS84, motion of plates |
 | `pymap3d.gravity` | normal gravity, geopotential altitude |
 | `pymap3d.covariance` `pymap3d.jacobian` | uncertainty, dilution of precision, partial derivatives |

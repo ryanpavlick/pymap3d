@@ -28,11 +28,19 @@ from pymap3d.crossings import gcxsc
 from pymap3d.los import horizon, lookAtSpheroid, reflection_point, tangent_point
 from pymap3d.lox import loxodrome_direct, loxodrome_inverse
 from pymap3d.lvlh import ecef2lvlh_matrix, ecef2vnb_matrix
-from pymap3d.paths import geodetic2path, path2geodetic, path_nearest, path_points
+from pymap3d.karney import geodesic_inverse
+from pymap3d.paths import (
+    geodetic2path,
+    path2geodetic,
+    path_length,
+    path_nearest,
+    path_points,
+    path_simplify,
+)
 from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polygon_distance
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
-from pymap3d.triangulation import triangulate
+from pymap3d.triangulation import resection, triangulate
 from pymap3d.vincenty import track2, vdist
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -496,6 +504,59 @@ def path_coordinates():
     return fig
 
 
+def simplify():
+    """A recorded flight from the side, and the points that are kept"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+    s = np.linspace(0, 1, 120)
+    lats, lons = 50 + 0 * s, 8 + 3 * s
+    alts = np.interp(s, (0, 0.2, 0.55, 0.7, 1), (300, 7500, 7500, 4000, 500))
+    alts += 90 * np.sin(61 * s) * np.cos(23 * s)
+    along = path_length(lats, lons) / 1e3
+    keep = path_simplify(lats, lons, 200, alts=alts)
+    ax.plot(along, alts / 1e3, ".", color=BLUE, ms=5, label=f"{s.size} points recorded")
+    ax.plot(
+        along[keep],
+        alts[keep] / 1e3,
+        "-o",
+        color=ORANGE,
+        mec="white",
+        ms=8,
+        label=f"{keep.sum()} points kept",
+    )
+    ax.set(xlabel="distance along the path [km]", ylabel="altitude [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2)
+    return fig
+
+
+def airspace():
+    """A path through an airspace with a floor and a ceiling, from the side"""
+    fig, ax = plt.subplots(figsize=(5.8, 3.2))
+    lats, lons, alts = [50] * 4, [7.5, 8.6, 9.5, 10.5], [1500, 5500, 5500, 500]
+    area = [49, 49, 51, 51], [8, 10, 10, 8]
+    limits = {"alts": alts, "floor": 2000, "ceiling": 4500}
+    length = path_length(lats, lons, alts=alts)[-1]
+    sides = path_polygon_crossings(lats, lons, *area, alts=alts)[2] / 1e3
+    ax.fill_between(sides, 2, 4.5, color=LIGHT, label="airspace", lw=0)
+    for i, (a, b) in enumerate([(0, length), *zip(*path_in_polygon(lats, lons, *area, **limits))]):
+        s = np.linspace(a, b, 200)
+        alt = path_points(lats, lons, s, alts=alts)[3]
+        color, label = ((BLUE, "path"), (ORANGE, "inside"), (ORANGE, ""))[i]
+        ax.plot(s / 1e3, alt / 1e3, color=color, lw=2 if i == 0 else 4, label=label)
+    along, entering, alt = path_polygon_crossings(lats, lons, *area, **limits)[2:]
+    ax.plot(along / 1e3, alt / 1e3, "o", color=INK, mec="white", ms=8)
+    for s, h, enters in zip(along, alt, entering):
+        ax.annotate(
+            "enters" if enters else "leaves",
+            (s / 1e3, h / 1e3),
+            (-9 if s < length / 2 else 9, 2),
+            textcoords="offset points",
+            ha="right" if s < length / 2 else "left",
+        )
+    ax.set(xlabel="distance along the path [km]", ylabel="altitude [km]", ylim=(0, 6.2))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
 def polygon():
     """Parts of a path inside a polygon, and the distance of another path"""
     fig, ax = plt.subplots(figsize=(6, 4.6))
@@ -549,6 +610,45 @@ def triangulation():
     ax.set_aspect("equal")
     ax.set(xlabel="east [km]", ylabel="north [km]", xlim=(-36, 44), ylim=(-36, 30))
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
+def resection_circles():
+    """An observer, three landmarks, and the circles that the angles between them give"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.8))
+    lat0, lon0 = 50, 10
+    marks = np.array(((-18e3, 9e3), (1e3, 14e3), (20e3, 4e3)))
+    place = np.array((3e3, -12e3))
+    lats, lons, _ = pm.enu2geodetic(*marks.T, 0, lat0, lon0, 0)
+    here = pm.enu2geodetic(*place, 0, lat0, lon0, 0)
+    _, directions, _ = geodesic_inverse(*here[:2], lats, lons)
+    found = pm.geodetic2enu(*resection(lats, lons, directions - 30)[:2], 0, lat0, lon0, 0)
+    for i in (0, 1):
+        # the center is at the same distance from the landmarks and the observer
+        a, b = marks[i], marks[i + 1]
+        center = np.linalg.solve(
+            2 * np.array((b - a, place - a)), (b @ b - a @ a, place @ place - a @ a)
+        )
+        radius = np.linalg.norm(a - center)
+        turn = np.linspace(0, 2 * np.pi, 200)
+        ax.plot(
+            (center[0] + radius * np.cos(turn)) / 1e3,
+            (center[1] + radius * np.sin(turn)) / 1e3,
+            "--",
+            color=GRAY,
+            lw=1.2,
+            label="" if i else "same angle",
+        )
+    for i, mark in enumerate(marks):
+        line = np.array((found[:2], mark)).T / 1e3
+        ax.plot(*line, color=BLUE, lw=1.5, label="" if i else "direction")
+    ax.plot(*(marks.T / 1e3), "^", color=INK, ms=9, label="landmark")
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="resection()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4)
     return fig
 
 
@@ -708,8 +808,11 @@ FIGURES = {
     "circles": circles,
     "nearest": nearest,
     "path_coordinates": path_coordinates,
+    "path_simplify": simplify,
     "polygon": polygon,
+    "airspace": airspace,
     "triangulation": triangulation,
+    "resection": resection_circles,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,
     "sky": sky,

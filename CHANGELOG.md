@@ -44,8 +44,11 @@ Check these before upgrading from 3.2.0.
   `ecef2bodyaer()`, and back: `bodyaer2geodetic()`, `bodyaer2ecef()`.
 * Polygons with geodesic edges, also over a pole or the 180 degree meridian: whether points are inside,
   `point_in_polygon()`; where a path enters and leaves, `path_polygon_crossings()`, `path_in_polygon()`;
-  and how near it passes, `path_polygon_distance()`.
+  and how near it passes, `path_polygon_distance()`. Where a path with altitude enters and leaves an
+  airspace, with `floor` and `ceiling`.
 * Position from azimuth and elevation measured at two or more places: `triangulate()`.
+* Position and heading of an observer from horizontal directions to three or more landmarks:
+  `resection()`.
 * Versions of ITRF and WGS84, such as ITRF2014 and WGS84 (G2139), at any date: `itrf2itrf()`, and the
   velocity of points on 13 plates: `plate_velocity()`.
 * Normal gravity at any altitude: `normal_gravity()`, and geopotential altitude: `altitude2geopotential()`,
@@ -86,6 +89,12 @@ Check these before upgrading from 3.2.0.
   and `path_nearest()` for the distance to it.
 * Distance along a path and to its right or left, and back to geodetic coordinates: `geodetic2path()`,
   `path2geodetic()`.
+* Altitude in all of these functions for paths, with distances in three dimensions: `alts`.
+* Leave out the points of a path that its shape doesn't need, also in three dimensions:
+  `path_simplify()`.
+* When two moving objects are nearest to each other, and how near: `closest_approach()`.
+* Latitude and longitude from and to text in degrees, minutes and seconds: `text2geodetic()`,
+  `geodetic2text()`.
 * Local coordinates with a fixed origin and azimuth: `LocalFrame`, also found from points that are known
   in both local and geodetic coordinates: `LocalFrame.fit()`.
 * Wrap and subtract angles, and convert azimuths to angles counterclockwise from east: `wrap180()`,

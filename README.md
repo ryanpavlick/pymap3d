@@ -215,6 +215,50 @@ along, cross = pm.geodetic2path(41.5, -72, lats, lons)
 lat, lon = pm.path2geodetic(along + 10e3, 500, lats, lons)  # 10 km ahead, 500 m to the right
 ```
 
+With altitudes, distances are in three dimensions. Each function then also gives an altitude, or the
+height above the path:
+
+```python
+alts = [0, 9000, 1000]
+
+length = pm.path_length(lats, lons, alts=alts)[-1]
+lat, lon, heading, alt = pm.path_points(lats, lons, 100e3, alts=alts)
+lat, lon, distance, along, alt = pm.path_nearest(41.5, -72, lats, lons, alt0=5000, alts=alts)
+along, cross, up = pm.geodetic2path(41.5, -72, lats, lons, alt=5000, alts=alts)
+```
+
+Leave out the points of a recorded track that aren't needed for its shape, here to within 50 meters to
+the side and 10 meters in altitude. `lats`, `lons`, `alts` and `times` are NumPy arrays:
+
+```python
+keep = pm.path_simplify(lats, lons, 50, alts=alts, vertical_tolerance=10)
+lats, lons, alts, times = lats[keep], lons[keep], alts[keep], times[keep]
+```
+
+### Two moving objects
+
+When two aircraft are nearest to each other, and how near. The times of both tracks can be different,
+and are numbers or datetimes:
+
+```python
+time, distance, lat1, lon1, alt1, lat2, lon2, alt2 = pm.closest_approach(
+    times1, lats1, lons1, alts1, times2, lats2, lons2, alts2
+)
+```
+
+### Coordinates as text
+
+```python
+pm.text2geodetic("42°30′00″N 82°15′00″W")  # 42.5, -82.25
+pm.text2geodetic("N42 30.0 W082 15.0")
+pm.text2geodetic("423000N0821500W")
+
+pm.geodetic2text(42.5, -82.25)  # 42°30′00.0″N 82°15′00.0″W
+pm.geodetic2text(42.5, -82.25, "dm")  # 42°30.000′N 82°15.000′W
+```
+
+Text that could have more than one meaning raises an error.
+
 ### Crossings
 
 Where two routes cross, where a route enters and leaves a circle, and the two places that are at known
@@ -323,7 +367,7 @@ quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
 point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
-triangulate
+triangulate resection
 itrf2itrf plate_velocity
 normal_gravity altitude2geopotential geopotential2altitude
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
@@ -336,7 +380,9 @@ ground_track_velocity
 lookAtSpheroid ray_intersection line_of_sight horizon tangent_point reflection_point
 apparent_elevation true_elevation
 signal_path
-path_length path_points path_nearest geodetic2path path2geodetic
+path_length path_points path_nearest path_simplify geodetic2path path2geodetic
+closest_approach
+geodetic2text text2geodetic
 LocalFrame
 wrap180 wrap360 angle_difference azimuth2polar polar2azimuth
 ecef2lvlh_matrix lvlh2ecef_matrix
@@ -550,6 +596,14 @@ lat, lon, azimuth = pm.path_points(lats, lons, start)
 dist, lat, lon, poly_lat, poly_lon = pm.path_polygon_distance(lats, lons, poly_lats, poly_lons)
 ```
 
+An airspace also has a floor and a ceiling. Altitudes are above the ellipsoid:
+
+```python
+lat, lon, along, entering, alt = pm.path_polygon_crossings(
+    lats, lons, poly_lats, poly_lons, alts=alts, floor=2000, ceiling=4000
+)
+```
+
 ### Position from directions
 
 From the azimuth and elevation of a target as seen from two or more places. `miss` tells how well the
@@ -557,6 +611,13 @@ lines of sight meet:
 
 ```python
 lat, lon, alt, miss = pm.triangulate(site_lats, site_lons, site_alts, az, el)
+```
+
+The other way around, where an observer is who sees three or more landmarks. Directions can be from any
+zero, such as the heading of a boat, which is found too:
+
+```python
+lat, lon, heading, miss = pm.resection(landmark_lats, landmark_lons, directions)
 ```
 
 ### Versions of ITRF and WGS84
