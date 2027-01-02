@@ -195,7 +195,7 @@ class LocalFrame:
 
         ell = resolve_ellipsoid(ell)
         options: dict[str, Any] = {"ell": ell, "deg": deg}
-        known = numpy.isfinite(columns).all(axis=0)
+        known = numpy.isfinite(numpy.stack(columns)).all(axis=0)
         if known.sum() < (2 if level else 3):
             raise ValueError(f"at least {2 if level else 3} points are needed")
         local = numpy.stack(columns[:3])[:, known]
