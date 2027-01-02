@@ -5,8 +5,9 @@ it passes
 
 from __future__ import annotations
 
-from math import isnan, nan, pi
+from math import inf, isnan, nan, pi
 
+from ._profile import Profile, reach
 from ._typing import FloatLike
 from .crossings import (
     _SAME,
@@ -98,7 +99,16 @@ def point_in_polygon(
 
 
 def path_in_polygon(
-    lats, lons, poly_lats, poly_lons, ell: Ellipsoid | None = None, deg: bool = True
+    lats,
+    lons,
+    poly_lats,
+    poly_lons,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alts=None,
+    floor: float | None = None,
+    ceiling: float | None = None,
 ) -> tuple:
     """
     Parts of a path that are inside a polygon, where both are made of geodesics
@@ -117,6 +127,13 @@ def path_in_polygon(
         reference ellipsoid
     deg : bool, optional
         degrees input  (False: radians in)
+    alts : sequence of float, optional
+        altitudes of the points of the path above the ellipsoid [meters]. Between points, altitude
+        changes in proportion to ground distance.
+    floor : float, optional
+        lowest altitude of the area [meters], which may be an airspace. No limit by default.
+    ceiling : float, optional
+        highest altitude of the area [meters]. No limit by default.
 
     Results
     -------
@@ -129,19 +146,33 @@ def path_in_polygon(
     these distances. Parts shorter than 1 millimeter are neglected. For a part that follows an edge,
     the result may be either.
 
+    With ``alts``, distances are in three dimensions, as given by ``path_length()`` with the same
+    altitudes, and the path may also enter and leave through the floor and the ceiling. Those are at
+    constant altitude above the ellipsoid. Altitude above the sea or the ground has to be converted.
+
     References
     ----------
     * Karney, C. F. F. (2024). Geodesic intersections. Journal of Surveying Engineering 150(3).
       https://doi.org/10.1061/JSUED2.SUENG-1483
     """
 
-    start, stop, _ = _parts(lats, lons, _rings(poly_lats, poly_lons, deg), ell, deg)
+    rings = _rings(poly_lats, poly_lons, deg)
+    start, stop, _ = _parts_with_altitude(lats, lons, rings, ell, deg, alts, floor, ceiling)
 
     return _array(start), _array(stop)
 
 
 def path_polygon_crossings(
-    lats, lons, poly_lats, poly_lons, ell: Ellipsoid | None = None, deg: bool = True
+    lats,
+    lons,
+    poly_lats,
+    poly_lons,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alts=None,
+    floor: float | None = None,
+    ceiling: float | None = None,
 ) -> tuple:
     """
     Where a path enters and leaves a polygon, where both are made of geodesics
@@ -160,6 +191,13 @@ def path_polygon_crossings(
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    alts : sequence of float, optional
+        altitudes of the points of the path above the ellipsoid [meters]. Between points, altitude
+        changes in proportion to ground distance.
+    floor : float, optional
+        lowest altitude of the area [meters], which may be an airspace. No limit by default.
+    ceiling : float, optional
+        highest altitude of the area [meters]. No limit by default.
 
     Results
     -------
@@ -171,9 +209,14 @@ def path_polygon_crossings(
         ground distance along the path from its first point [meters]
     entering : array of bool, or list if NumPy isn't available
         True where the path enters the polygon, False where it leaves
+    alt : array of float, or list if NumPy isn't available
+        altitude of each crossing [meters]. Only with ``alts``.
 
     These are empty if the path doesn't cross an edge. It may still be inside all the way, which
     ``path_in_polygon()`` tells. Touching an edge or a corner is not a crossing.
+
+    With ``alts``, distances are in three dimensions, as given by ``path_length()`` with the same
+    altitudes, and crossings of the floor and the ceiling are included.
 
     References
     ----------
@@ -181,19 +224,24 @@ def path_polygon_crossings(
       https://doi.org/10.1061/JSUED2.SUENG-1483
     """
 
-    start, stop, length = _parts(lats, lons, _rings(poly_lats, poly_lons, deg), ell, deg)
+    rings = _rings(poly_lats, poly_lons, deg)
+    start, stop, length = _parts_with_altitude(lats, lons, rings, ell, deg, alts, floor, ceiling)
 
     found = [(s, True) for s in start if s > 0] + [(s, False) for s in stop if s < length]
     found.sort()
     along, entering = [s for s, _ in found], [e for _, e in found]
-    points = [path_points(lats, lons, s, ell=ell, deg=deg) for s in along]
+    points = [path_points(lats, lons, s, ell=ell, deg=deg, alts=alts) for s in along]
 
-    return (
+    out = (
         _array([float(p[0]) for p in points]),
         _array([float(p[1]) for p in points]),
         _array(along),
         _array(entering, bool),
     )
+    if alts is None:
+        return out
+
+    return (*out, _array([float(p[3]) for p in points]))
 
 
 def path_polygon_distance(
@@ -439,6 +487,69 @@ def _parts(lats, lons, rings: list[tuple[list, list]], ell, deg: bool) -> tuple:
         else:
             start.append(a)
             stop.append(b)
+
+    return start, stop, length
+
+
+def _parts_with_altitude(
+    lats, lons, rings: list[tuple[list, list]], ell, deg: bool, alts, floor, ceiling
+) -> tuple:
+    """The same as _parts(), between two altitudes and with distances in three dimensions"""
+
+    if alts is None:
+        if floor is not None or ceiling is not None:
+            raise ValueError("floor and ceiling need alts")
+        return _parts(lats, lons, rings, ell, deg)
+    floor = -inf if floor is None else float(floor)
+    ceiling = inf if ceiling is None else float(ceiling)
+    if not floor < ceiling:
+        raise ValueError("the ceiling has to be above the floor")
+
+    segments = _segments(lats, lons, ell, deg)
+    path = Profile(segments, alts, ell)
+    if path.along[-1] == 0:
+        raise ValueError("a path needs at least two different points")
+    if path.ground[-1] > 0:
+        parts = list(zip(*_parts(lats, lons, rings, ell, deg)[:2]))
+    else:
+        parts = [(0.0, 0.0)] if _inside(segments[0][0], segments[0][1], rings, ell) else []
+
+    found: list = []
+    for piece, ground, along, end in zip(path.pieces, path.ground, path.along, path.along[1:]):
+        length, low, rise = piece[3:]
+        # fractions of the piece at which it's between the altitudes
+        u1, u2 = 0.0, 1.0
+        if rise == 0:
+            if not floor <= low <= ceiling:
+                continue
+        else:
+            limits = sorted(((floor - low) / rise, (ceiling - low) / rise))
+            u1, u2 = max(u1, limits[0]), min(u2, limits[1])
+        for a, b in parts:
+            if length > 0:
+                v1, v2 = max(u1, (a - ground) / length), min(u2, (b - ground) / length)
+            elif a <= ground <= b:
+                v1, v2 = u1, u2
+            else:
+                continue
+            if v1 < v2:
+                found.append(
+                    tuple(along + float(reach(piece, v, ell)) if v < 1 else end for v in (v1, v2))
+                )
+
+    # parts of neighboring pieces belong together, and the ends of the path are exact
+    start: list = []
+    stop: list = []
+    for a, b in found:
+        if stop and a - stop[-1] < _SHORT:
+            stop[-1] = b
+        else:
+            start.append(a)
+            stop.append(b)
+    length = path.along[-1]
+    kept = [(a, b) for a, b in zip(start, stop) if b - a > _SHORT]
+    start = [a if a > _SHORT else 0.0 for a, _ in kept]
+    stop = [b if b < length - _SHORT else length for _, b in kept]
 
     return start, stop, length
 

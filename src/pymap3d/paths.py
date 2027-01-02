@@ -6,10 +6,12 @@ from bisect import bisect_right
 from math import isfinite, nan
 from typing import Any
 
+from ._profile import Profile, altitudes, pieces_of, position
 from ._typing import FloatLike
 from .ellipsoid import Ellipsoid, resolve_ellipsoid
 from .karney import geodesic_direct, geodesic_inverse
-from .mathfun import atan2, cos, degrees, radians, sin
+from .los import _where
+from .mathfun import atan2, cos, degrees, radians, sin, sqrt
 from .utils import match_shapes, sequence2array, unwrap_scalar
 
 try:
@@ -17,13 +19,20 @@ try:
 except ImportError:
     pass
 
-__all__ = ["path_length", "path_points", "path_nearest", "geodetic2path", "path2geodetic"]
+__all__ = [
+    "path_length",
+    "path_points",
+    "path_nearest",
+    "path_simplify",
+    "geodetic2path",
+    "path2geodetic",
+]
 
 # distances beyond the end of a path by less than this are due to rounding [meters]
 _ROUNDING = 1e-6
 
 
-def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True):
+def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True, *, alts=None):
     """
     Distance along a path to each of its points
 
@@ -37,12 +46,16 @@ def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True):
         reference ellipsoid
     deg : bool, optional
         degrees input  (False: radians in)
+    alts : sequence of float, optional
+        altitudes of the points of the path above the ellipsoid [meters]. Between points, altitude
+        changes in proportion to ground distance.
 
     Results
     -------
     along : array of float, or list if NumPy isn't available
         ground distance along the path [meters]. The first is zero, and the last is the length of the
-        path.
+        path. With ``alts``, this is the distance in three dimensions. It is longer because the path
+        climbs, and because the Earth's curve is longer at altitude: by 0.16% at 10 km.
 
     References
     ----------
@@ -50,11 +63,13 @@ def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True):
       https://doi.org/10.1007/s00190-012-0578-z
     """
 
-    total = 0.0
-    along = [total]
-    for segment in _segments(lats, lons, ell, deg):
-        total += segment[5]
-        along.append(total)
+    segments = _segments(lats, lons, ell, deg)
+    if alts is not None:
+        along = _along_points(segments, alts, ell)
+    else:
+        along = [0.0]
+        for segment in segments:
+            along.append(along[-1] + segment[5])
 
     try:
         return numpy.asarray(along)
@@ -63,7 +78,13 @@ def path_length(lats, lons, ell: Ellipsoid | None = None, deg: bool = True):
 
 
 def path_points(
-    lats, lons, along: FloatLike, ell: Ellipsoid | None = None, deg: bool = True
+    lats,
+    lons,
+    along: FloatLike,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alts=None,
 ) -> tuple:
     """
     Points at distances along a path, and the direction of the path there
@@ -75,11 +96,15 @@ def path_points(
     lons : sequence of float
         geodetic longitudes of the points of the path
     along : array-like float
-        ground distance along the path from its first point [meters]
+        ground distance along the path from its first point [meters]. With ``alts``, this is the
+        distance in three dimensions, as given by ``path_length()`` with the same altitudes.
     ell : Ellipsoid, optional
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    alts : sequence of float, optional
+        altitudes of the points of the path above the ellipsoid [meters]. Between points, altitude
+        changes in proportion to ground distance.
 
     Results
     -------
@@ -89,6 +114,8 @@ def path_points(
         geodetic longitude
     azim : array-like float
         azimuth of the path, clockwise from north. Where the path turns, this is the new direction.
+    alt : array-like float
+        altitude above the ellipsoid [meters]. Only with ``alts``.
 
     Values are NaN before the start and after the end of the path. ``path_length()`` gives its
     length.
@@ -101,6 +128,9 @@ def path_points(
 
     (along,) = sequence2array(along)
     segments = _segments(lats, lons, ell, deg)
+    if alts is not None:
+        return _points_with_altitude(Profile(segments, alts, ell), along, deg)
+
     # a repeated point has no direction
     segments = [s for s in segments if s[5] > 0] or segments[:1]
 
@@ -130,7 +160,15 @@ def path_points(
 
 
 def path_nearest(
-    lat0: FloatLike, lon0: FloatLike, lats, lons, ell: Ellipsoid | None = None, deg: bool = True
+    lat0: FloatLike,
+    lon0: FloatLike,
+    lats,
+    lons,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alt0: FloatLike | None = None,
+    alts=None,
 ) -> tuple:
     """
     Nearest point of a path, and the distance to it
@@ -151,6 +189,11 @@ def path_nearest(
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    alt0 : array-like float, optional
+        altitude of the point to find the distance from [meters]. Needs ``alts``.
+    alts : sequence of float, optional
+        altitudes of the points of the path [meters]. Needs ``alt0``. Between points, altitude
+        changes in proportion to ground distance.
 
     Results
     -------
@@ -159,9 +202,12 @@ def path_nearest(
     lon : array-like float
         geodetic longitude of the nearest point of the path
     dist : array-like float
-        ground distance to the path [meters]
+        ground distance to the path [meters]. With altitudes, this is the distance in a straight line.
     along : array-like float
-        ground distance along the path, from its first point to the nearest point [meters]
+        ground distance along the path, from its first point to the nearest point [meters]. With
+        altitudes, this is the distance in three dimensions, as given by ``path_length()``.
+    alt : array-like float
+        altitude of the nearest point of the path [meters]. Only with altitudes.
 
     References
     ----------
@@ -169,10 +215,17 @@ def path_nearest(
       https://doi.org/10.1007/s00190-012-0578-z
     """
 
-    lat0, lon0 = match_shapes(*sequence2array(lat0, lon0))
+    _both(alt0, alts, "alt0")
+    lat0, lon0, h0 = match_shapes(*sequence2array(lat0, lon0, 0.0 if alt0 is None else alt0))
     if not deg:
         lat0, lon0 = degrees(lat0), degrees(lon0)
     segments = _segments(lats, lons, ell, deg)
+
+    if alts is not None:
+        lat, lon, *others = Profile(segments, alts, ell).nearest(lat0, lon0, h0)
+        if not deg:
+            lat, lon = radians(lat), radians(lon)
+        return unwrap_scalar(lat, lon, *others)
 
     solver = _nearest_arrays if getattr(lat0, "ndim", 0) else _nearest_scalar
     lat, lon, dist, along = solver(lat0, lon0, segments, ell)
@@ -182,15 +235,151 @@ def path_nearest(
     return unwrap_scalar(lat, lon, dist, along)
 
 
+def path_simplify(
+    lats,
+    lons,
+    tolerance: float,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alts=None,
+    vertical_tolerance: float | None = None,
+):
+    """
+    Which points of a path to keep, so that it stays within a tolerance of all points
+
+    Parameters
+    ----------
+    lats : sequence of float
+        geodetic latitudes of the points of the path, at least two
+    lons : sequence of float
+        geodetic longitudes of the points of the path
+    tolerance : float
+        largest distance of a point from the simplified path [meters]
+    ell : Ellipsoid, optional
+        reference ellipsoid
+    deg : bool, optional
+        degrees input  (False: radians in)
+    alts : sequence of float, optional
+        altitudes of the points of the path above the ellipsoid [meters]. Between points, altitude
+        changes in proportion to ground distance.
+    vertical_tolerance : float, optional
+        largest height of a point above or below the simplified path [meters], the same as
+        ``tolerance`` by default. Needs ``alts``.
+
+    Results
+    -------
+    keep : array of bool, or list if NumPy isn't available
+        True for the points to keep, which always include the first and the last. Use it to select the
+        same points from latitude, longitude, altitude, time and others.
+
+    Flying level, or climbing at a constant angle, needs only the ends. A point is left out if
+    ``(distance / tolerance)**2 + (height / vertical_tolerance)**2`` is at most 1 for a point of the
+    simplified path. Only the shape is kept, not the speed: a stop on a straight line is left out.
+
+    References
+    ----------
+    * Douglas, D. H. and Peucker, T. K. (1973). Algorithms for the reduction of the number of points
+      required to represent a digitized line or its caricature. Cartographica 10(2), 112-122.
+      https://doi.org/10.3138/FM57-6770-U75U-7727
+    """
+
+    if vertical_tolerance is None:
+        vertical_tolerance = tolerance
+    elif alts is None:
+        raise ValueError("vertical_tolerance needs alts")
+    if not (tolerance > 0 and vertical_tolerance > 0):
+        raise ValueError("tolerances have to be more than zero")
+
+    segments = _segments(lats, lons, ell, deg)
+    lats = [segments[0][0]] + [s[2] for s in segments]
+    lons = [segments[0][1]] + [s[3] for s in segments]
+    count = len(lats)
+    scale = tolerance / vertical_tolerance
+    heights = [0.0] * count if alts is None else [scale * h for h in altitudes(alts, count)]
+
+    try:
+        points: Any = numpy.asarray((lats, lons, heights))
+    except NameError:
+        points = None
+    keep = [False] * count
+    keep[0] = keep[-1] = True
+    ranges = [(0, count - 1)]
+    while ranges:
+        first, last = ranges.pop()
+        if last - first < 2:
+            continue
+        ends = [(lats[i], lons[i], heights[i]) for i in (first, last)]
+        if points is not None:
+            apart = _from_segment(
+                points[0, first + 1 : last],
+                points[1, first + 1 : last],
+                points[2, first + 1 : last],
+                ends,
+                ell,
+            )
+            i = int(apart.argmax())
+            largest = apart[i]
+        else:
+            apart = [
+                _from_segment(lats[j], lons[j], heights[j], ends, ell)
+                for j in range(first + 1, last)
+            ]
+            largest = max(apart)
+            i = apart.index(largest)
+        if largest > tolerance:
+            i += first + 1
+            keep[i] = True
+            ranges += [(first, i), (i, last)]
+
+    try:
+        return numpy.asarray(keep)
+    except NameError:
+        return keep
+
+
+def _from_segment(lat, lon, height, ends: list, ell):
+    """
+    Distance of points from a segment, where height may have another scale
+
+    Along the geodesic, to its side and up are used as Cartesian coordinates. So a segment at constant
+    altitude is straight, although it follows the curve of the Earth.
+    """
+
+    (lat1, lon1, h1), (lat2, lon2, h2) = ends
+    length, azim, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell)
+    up, rise = height - h1, h2 - h1
+    if length > 0:
+        along = _foot(lat, lon, lat1, lon1, azim, length, ell)
+        near_lat, near_lon, _ = geodesic_direct(lat1, lon1, azim, along, ell=ell)
+        side, _, _ = geodesic_inverse(near_lat, near_lon, lat, lon, ell=ell)
+    else:
+        side, _, _ = geodesic_inverse(0.0 * lat + lat1, 0.0 * lon + lon1, lat, lon, ell=ell)
+        along = 0.0
+    size = length**2 + rise**2
+    part = (along * length + up * rise) / size if size > 0 else 0.0
+    part = _clip(part, 1.0)
+
+    return sqrt((along - part * length) ** 2 + side**2 + (up - part * rise) ** 2)
+
+
 def geodetic2path(
-    lat: FloatLike, lon: FloatLike, lats, lons, ell: Ellipsoid | None = None, deg: bool = True
+    lat: FloatLike,
+    lon: FloatLike,
+    lats,
+    lons,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    alt: FloatLike | None = None,
+    alts=None,
 ) -> tuple:
     """
     Geodetic coordinates to distances along a path and to its side
 
     These are also called along-track and cross-track distance, or Frenet coordinates. The path is
     extended in a straight line (geodesic) before its start and after its end, unless it is closed:
-    its last point is the same as its first.
+    its last point is the same as its first. With altitudes, it goes on at the altitude of the end.
 
     Parameters
     ----------
@@ -206,14 +395,22 @@ def geodetic2path(
         reference ellipsoid
     deg : bool, optional
         degrees input  (False: radians in)
+    alt : array-like float, optional
+        altitude above the ellipsoid [meters]. Needs ``alts``.
+    alts : sequence of float, optional
+        altitudes of the points of the path [meters]. Needs ``alt``. Between points, altitude
+        changes in proportion to ground distance.
 
     Results
     -------
     along : array-like float
         ground distance along the path from its first point to the nearest point [meters]. It is
-        negative before the start, and more than ``path_length()`` after the end.
+        negative before the start, and more than ``path_length()`` after the end. With altitudes, this
+        is the distance in three dimensions.
     cross : array-like float
         ground distance from the path, positive to the right and negative to the left [meters]
+    up : array-like float
+        height above the path [meters], where it is nearest on the ground. Only with altitudes.
 
     On the outer side of a turn, the nearest point is the corner for all directions between the
     perpendiculars of both legs. All those positions at the same distance have the same coordinates,
@@ -225,13 +422,27 @@ def geodetic2path(
       https://doi.org/10.1007/s00190-012-0578-z
     """
 
-    point: Any = match_shapes(*sequence2array(lat, lon))
-    lat, lon = point if deg else (degrees(v) for v in point)
-    segments, starts, closed = _directed_segments(lats, lons, ell, deg)
+    _both(alt, alts, "alt")
+    point: Any = match_shapes(*sequence2array(lat, lon, 0.0 if alt is None else alt))
+    lat, lon = point[:2] if deg else (degrees(v) for v in point[:2])
+    segments, starts, closed = _directed_segments(lats, lons, ell, deg, alts)
+
+    if alts is not None:
+        along, cross = _ground_path(lat, lon, segments, starts, closed, ell)
+        profile = Profile(_segments(lats, lons, ell, deg), alts, ell)
+        along, level = profile.from_ground(along)
+        return unwrap_scalar(along, cross, point[2] - level)
+
+    return _ground_path(lat, lon, segments, starts, closed, ell)
+
+
+def _ground_path(lat, lon, segments: list, starts: list, closed: bool, ell) -> tuple:
+    """Ground distances along a path and to its side, from degrees"""
+
     length = starts[-1]
 
     if getattr(lat, "ndim", 0):
-        shape = point[0].shape
+        shape = lat.shape
         lat, lon = (numpy.ravel(v) for v in (lat, lon))
         near_lat, near_lon, dist, along = _nearest_arrays(lat, lon, segments, ell)
         if not closed:
@@ -254,7 +465,7 @@ def geodetic2path(
         cross = numpy.where(side < 0, -dist, dist) + 0.0
         return along.reshape(shape), cross.reshape(shape)
 
-    lat, lon = float(lat), float(lon)  # type: ignore[arg-type]
+    lat, lon = float(lat), float(lon)
     near_lat, near_lon, dist, along = _nearest_scalar(lat, lon, segments, ell)
     if not isfinite(along):
         return nan, nan
@@ -270,7 +481,15 @@ def geodetic2path(
 
 
 def path2geodetic(
-    along: FloatLike, cross: FloatLike, lats, lons, ell: Ellipsoid | None = None, deg: bool = True
+    along: FloatLike,
+    cross: FloatLike,
+    lats,
+    lons,
+    ell: Ellipsoid | None = None,
+    deg: bool = True,
+    *,
+    up: FloatLike | None = None,
+    alts=None,
 ) -> tuple:
     """
     Distances along a path and to its side to geodetic coordinates
@@ -282,7 +501,7 @@ def path2geodetic(
     ----------
     along : array-like float
         ground distance along the path from its first point [meters]. It may be negative, or more
-        than ``path_length()``.
+        than ``path_length()``. With altitudes, this is the distance in three dimensions.
     cross : array-like float
         ground distance from the path, positive to the right and negative to the left [meters]
     lats : sequence of float
@@ -293,6 +512,11 @@ def path2geodetic(
         reference ellipsoid
     deg : bool, optional
         degrees input/output  (False: radians in/out)
+    up : array-like float, optional
+        height above the path [meters]. Needs ``alts``.
+    alts : sequence of float, optional
+        altitudes of the points of the path [meters]. Needs ``up``. Between points, altitude
+        changes in proportion to ground distance.
 
     Results
     -------
@@ -300,6 +524,8 @@ def path2geodetic(
         geodetic latitude
     lon : array-like float
         geodetic longitude
+    alt : array-like float
+        altitude above the ellipsoid [meters]. Only with ``alts``.
 
     The position is at a right angle to the path. Where the path turns, this is from its new
     direction. On the inner side of a turn, another part of the path may be nearer, and then
@@ -311,8 +537,23 @@ def path2geodetic(
       https://doi.org/10.1007/s00190-012-0578-z
     """
 
-    along, cross = match_shapes(*sequence2array(along, cross))
-    segments, starts, closed = _directed_segments(lats, lons, ell, deg)
+    _both(up, alts, "up")
+    along, cross, above = match_shapes(*sequence2array(along, cross, 0.0 if up is None else up))
+    segments, starts, closed = _directed_segments(lats, lons, ell, deg, alts)
+    if alts is not None:
+        profile = Profile(_segments(lats, lons, ell, deg), alts, ell)
+        if closed:
+            along = along % profile.along[-1]  # type: ignore[operator]
+        known = (along == along) & (cross == cross)
+        piece, u, beyond = profile.from_along(_where(known, along, 0.0))
+        lat, lon, azim, length, low, rise = piece
+        lat, lon, heading = geodesic_direct(lat, lon, azim, u * length + beyond, ell=ell)
+        lat, lon, _ = geodesic_direct(lat, lon, heading + 90, _where(known, cross, 0.0), ell=ell)
+        if not deg:
+            lat, lon = radians(lat), radians(lon)
+        out = (lat, lon, low + u * rise + above)
+        return unwrap_scalar(*(_where(known, v, nan) for v in out))
+
     if closed:
         along = along % starts[-1]  # type: ignore[operator]
 
@@ -337,7 +578,37 @@ def path2geodetic(
     return unwrap_scalar(lat, lon)
 
 
-def _directed_segments(lats, lons, ell, deg: bool) -> tuple:
+def _both(one, alts, name: str) -> None:
+    if (one is None) != (alts is None):
+        raise ValueError(f"{name} and alts have to be given together")
+
+
+def _along_points(segments: list, alts, ell) -> list:
+    """Distance in three dimensions to each point of a path"""
+
+    profile = Profile(segments, alts, ell)
+    along = [0.0]
+    i = 0
+    for segment, h1, h2 in zip(segments, alts, alts[1:]):
+        # each segment is one or more pieces, or none if nothing changes
+        if segment[5] > 0 or float(h1) != float(h2):
+            i += pieces_of(segment[5])
+        along.append(profile.along[i])
+
+    return along
+
+
+def _points_with_altitude(profile: Profile, along, deg: bool) -> tuple:
+    good = (along >= -_ROUNDING) & (along <= profile.along[-1] + _ROUNDING)
+    piece, u, _ = profile.from_along(_where(good, along, 0.0))
+    lat, lon, azim, alt, *_ = position(piece, u, profile.ell)
+    if not deg:
+        lat, lon, azim = radians(lat), radians(lon), radians(azim)
+
+    return unwrap_scalar(*(_where(good, v, nan) for v in (lat, lon, azim, alt)))
+
+
+def _directed_segments(lats, lons, ell, deg: bool, alts=None) -> tuple:
     """Segments that have a direction, distance to the start of each and the end, if it is closed"""
 
     segments = [s for s in _segments(lats, lons, ell, deg) if s[5] > 0]
@@ -349,6 +620,10 @@ def _directed_segments(lats, lons, ell, deg: bool) -> tuple:
         starts.append(starts[-1] + segment[5])
     (lat1, lon1), (lat2, lon2) = segments[0][:2], segments[-1][2:4]
     gap, _, _ = geodesic_inverse(lat1, lon1, lat2, lon2, ell=ell)
+
+    if alts is not None:
+        heights = altitudes(alts, len(list(lats)))
+        gap = max(gap, abs(heights[-1] - heights[0]))
 
     return segments, starts, gap < _ROUNDING
 

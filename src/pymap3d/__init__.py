@@ -174,7 +174,14 @@ if TYPE_CHECKING:
     from .localframe import LocalFrame
     from .los import horizon, line_of_sight, ray_intersection, reflection_point, tangent_point
     from .lvlh import ecef2lvlh_matrix, ecef2vnb_matrix, lvlh2ecef_matrix, vnb2ecef_matrix
-    from .paths import geodetic2path, path2geodetic, path_length, path_nearest, path_points
+    from .paths import (
+        geodetic2path,
+        path2geodetic,
+        path_length,
+        path_nearest,
+        path_points,
+        path_simplify,
+    )
     from .quaternion import (
         matrix2quaternion,
         quaternion2matrix,
@@ -205,9 +212,11 @@ if TYPE_CHECKING:
         path_polygon_distance,
         point_in_polygon,
     )
-    from .triangulation import triangulate
+    from .triangulation import resection, triangulate
     from .rates import aer2ecef_state, aer2enu_state, ecef2aer_state, enu2aer_state
+    from .encounters import closest_approach
     from .signals import signal_path
+    from .text import geodetic2text, text2geodetic
     from .refraction import apparent_elevation, true_elevation
     from .tracks import ellipse1, scircle1, scircle2, track1
 
@@ -239,6 +248,7 @@ _LAZY = {
     "path_length": "paths",
     "path_nearest": "paths",
     "path_points": "paths",
+    "path_simplify": "paths",
     "geodetic2path": "paths",
     "path2geodetic": "paths",
     "quaternion2ypr": "quaternion",
@@ -259,7 +269,11 @@ _LAZY = {
     "aer2ecef_state": "rates",
     "apparent_elevation": "refraction",
     "true_elevation": "refraction",
+    "closest_approach": "encounters",
+    "resection": "triangulation",
     "signal_path": "signals",
+    "geodetic2text": "text",
+    "text2geodetic": "text",
     "ellipse1": "tracks",
     "scircle1": "tracks",
     "scircle2": "tracks",
@@ -304,12 +318,17 @@ __all__ = [
     "horizon",
     "tangent_point",
     "reflection_point",
+    "closest_approach",
+    "resection",
     "signal_path",
+    "geodetic2text",
+    "text2geodetic",
     "apparent_elevation",
     "true_elevation",
     "path_length",
     "path_nearest",
     "path_points",
+    "path_simplify",
     "geodetic2path",
     "path2geodetic",
     "LocalFrame",
