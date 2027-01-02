@@ -1,0 +1,22 @@
+# packages that the notebooks use. PyMap3D itself needs none of them.
+arm_pyart
+astropy
+cartopy
+filterpy
+folium
+geopandas
+ipykernel
+laspy
+matplotlib
+nbclient
+netcdf4
+numpy
+open3d
+pandas
+pyproj
+rasterio
+scipy
+sgp4
+shapely
+skyfield
+xarray

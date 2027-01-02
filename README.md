@@ -90,6 +90,9 @@ where tuple `lla` is comprised of scalar or N-D arrays `(lat,lon,alt)`.
 
 Example scripts are in the [examples](./Examples) directory.
 
+[Tutorial notebooks](./Examples/notebooks) show whole tasks, such as finding satellite passes, putting weather radar data on a map, or
+lining up a laser scan, together with packages such as pandas, Cartopy, Shapely and SciPy.
+
 Native Python float is typically [64 bit](https://docs.python.org/3/library/stdtypes.html#typesnumeric).
 Numpy can select real precision bits: 32, 64, 128, etc.
 
