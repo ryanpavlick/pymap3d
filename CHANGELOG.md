@@ -50,7 +50,7 @@ Check these before upgrading from 3.2.0.
 * Position and heading of an observer from horizontal directions to three or more landmarks:
   `resection()`.
 * Position from distances to three or more stations, or from arrival times of a signal at four or more
-  (TDOA, and pseudoranges of satellite navigation): `trilaterate()`.
+  (TDOA, and pseudoranges of satellite navigation): `trilaterate()`. Give `alt` for targets of known altitude.
 * UTM coordinates in pure Python, for programs that don't want a compiled dependency: `geodetic2utm()`,
   `utm2geodetic()`, `utm_zone()`.
 * Rotation of north, east, down axes with the Earth and with the motion of a vehicle, for inertial

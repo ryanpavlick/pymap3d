@@ -118,3 +118,94 @@ def test_wrong():
         pm.trilaterate(LATS, LONS, ALTS, [1, 2, 3])
     with pytest.raises(ValueError, match="each station"):
         pm.trilaterate(1, 2, 3, 4)
+
+
+def ground(offset, count, trials=300):
+    """targets and stations on flat ground, with range errors of 1 m"""
+    rng = np.random.default_rng(count)
+    lat = 50 + rng.uniform(-0.05, 0.05, (count, trials))
+    lon = 10 + rng.uniform(-0.07, 0.07, (count, trials))
+    alt = rng.uniform(200, 260, (count, trials))
+    target = (
+        50 + rng.uniform(-0.02, 0.02, trials),
+        10 + rng.uniform(-0.03, 0.03, trials),
+        rng.uniform(200, 260, trials),
+    )
+    srange = ranges(target, lat, lon, alt, 500.0 * offset) + rng.normal(size=lat.shape)
+    return target, (lat, lon, alt, srange)
+
+
+@pytest.mark.parametrize("offset, count", [(False, 3), (False, 5), (True, 4), (True, 6)])
+def test_ground(offset, count):
+    """the altitude is uncertain, but there is a position"""
+    target, data = ground(offset, count)
+    lat, lon, alt, *_ = pm.trilaterate(*data, offset=offset)
+    assert np.isnan(lat).mean() < 0.05
+    e, n, _ = pm.geodetic2enu(lat, lon, alt, *target)
+    assert np.nanmedian(np.hypot(e, n)) < 5
+
+    # better if the altitude is known
+    lat, lon, alt, *_ = pm.trilaterate(*data, offset=offset, alt=target[2])
+    assert not np.isnan(lat).any()
+    assert alt == approx(target[2], abs=1e-6)
+    e, n, _ = pm.geodetic2enu(lat, lon, alt, *target)
+    assert np.median(np.hypot(e, n)) < 3
+
+
+@pytest.mark.parametrize("offset, count", [(False, 3), (False, 5), (True, 4), (True, 5)])
+@pytest.mark.parametrize("target", [(50.1, 10.2, 250.0), (50.4, 9.7, 9000.0)])
+def test_known_altitude(offset, count, target):
+    data = (LATS[:count], LONS[:count], ALTS[:count])
+    srange = ranges(target, *data, 300.0 * offset)
+    found = pm.trilaterate(*data, srange, offset=offset, alt=target[2])
+    assert found[:2] == approx(target[:2], abs=1e-9)
+    assert found[2:] == approx((target[2], 300 * offset, 0), abs=1e-4)
+
+
+def test_known_altitude_satellites():
+    target = (-33.0, 151.0, 30.0)
+    sats = sky(target, 5)
+    srange = ranges(target, *sats, 1e5)
+    found = pm.trilaterate(*(v[:3] for v in sats), srange[:3], offset=True, alt=30, near=target)
+    assert found[:2] == approx(target[:2], abs=1e-7)
+    found = pm.trilaterate(*sats, srange, offset=True, alt=30)
+    assert found[:2] == approx(target[:2], abs=1e-7)
+
+
+def test_two_stations():
+    target = (50.1, 10.2, 250.0)
+    data = (LATS[:2], LONS[:2], ALTS[:2], ranges(target, LATS[:2], LONS[:2], ALTS[:2]))
+    found = pm.trilaterate(*data, alt=250, near=(50.11, 10.21, 0))
+    assert found[:2] == approx(target[:2], abs=1e-9)
+    with pytest.raises(ValueError, match="near"):
+        pm.trilaterate(*data, alt=250)
+
+
+def test_missing_near_and_alt():
+    """these don't affect other times"""
+    target = (50.1, 10.2, 9000.0)
+    data = [np.array(v)[:, None] for v in (LATS, LONS, ALTS)]
+    srange = np.stack([ranges(target)] * 2, axis=1)
+    for given in ({"near": ([50, np.nan], 10, 9000)}, {"alt": [9000, np.nan]}):
+        lat = pm.trilaterate(*data, srange, **given)[0]
+        assert lat[0] == approx(50.1, abs=1e-9)
+        assert np.isnan(lat[1])
+    with pytest.raises(ValueError, match="near"):
+        pm.trilaterate(LATS, LONS, ALTS, ranges(target), near=(50, 10))
+
+
+@pytest.mark.parametrize("known", [False, True])
+def test_uncertainty(known):
+    """the equation in the documentation"""
+    target = (50.1, 10.2, 9000.0)
+    az, el, _ = pm.geodetic2aer(np.array(LATS), np.array(LONS), np.array(ALTS), *target)
+    unit = np.stack(pm.aer2enu(az, el, 1), axis=1)
+    if known:
+        unit = unit[:, :2]
+    cov = np.linalg.inv(unit.T @ unit)
+
+    srange = ranges(target)[:, None] + np.random.default_rng(1).normal(size=(len(LATS), 4000))
+    data = [np.array(v)[:, None] for v in (LATS, LONS, ALTS)]
+    lat, lon, alt, *_ = pm.trilaterate(*data, srange, alt=9000 if known else None)
+    enu = np.array(pm.geodetic2enu(lat, lon, alt, *target))[: unit.shape[1]]
+    assert enu.std(axis=1) == approx(np.sqrt(np.diag(cov)), rel=0.05)

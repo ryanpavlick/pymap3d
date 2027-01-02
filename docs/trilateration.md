@@ -7,6 +7,7 @@ What it is called depends on the field:
 |---|---|---|
 | distances to three or more stations | trilateration, multilateration, ranging | `trilaterate(lat0, lon0, h0, srange)` |
 | times that a signal arrives at four or more stations | TDOA, hyperbolic positioning, MLAT | `srange = time * 299792458`, `offset=True` |
+| distances to a target of known altitude | | `alt=altitude`, with one station less |
 | pseudoranges from four or more satellites | GPS/GNSS single point positioning | `offset=True` |
 
 **Arrival times.** When the signal was sent isn't known, so each range has the same error \(b\), which is found too. Times can
@@ -32,6 +33,23 @@ of the plane of the stations to start from. Least squares improves both.
 the higher position. Use `near` if the target is below them, or if a position with three ranges, or four times, isn't the expected one.
 One more station usually settles it.
 
-**Uncertainty.** Stations on the ground give the altitude of a target poorly, unless it is nearly above one of them. For ranges
-with errors of 10 m, the altitude can be off by hundreds of meters although `miss` is small. `pymap3d.covariance.dop()` tells how
-errors of the ranges affect the position, from the directions of the stations as seen from the target.
+**Targets on the ground.** Stations on the ground give the altitude of a target poorly, unless it is nearly above one of them. For
+ranges with errors of 10 m, the altitude can be off by hundreds of meters although `miss` is small. Give `alt` if it is known, for
+example for vehicles:
+
+```python
+lat, lon, alt, _, miss = pymap3d.trilaterate(site_lats, site_lons, site_alts, distances, alt=250)
+```
+
+An error of `alt` matters little for a target at about the height of the stations. Two stations are enough with `near`, which chooses
+between the two places where the circles around them cross.
+
+**Uncertainty.** The directions of the stations as seen from the target tell how errors of the ranges affect the position. For
+`offset=True`, use `pymap3d.covariance.dop()`. It overstates the uncertainty of plain distances, which have no common error to find. For those,
+with independent errors of `sigma` meters:
+
+```python
+east, north, up = pymap3d.aer2enu(az, el, 1)  # directions of the stations
+unit = numpy.stack((east, north, up), axis=1)
+cov = sigma**2 * numpy.linalg.inv(unit.T @ unit)  # covariance in ENU. Leave out up if alt is given
+```

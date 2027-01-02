@@ -20,6 +20,10 @@ __all__ = ["trilaterate"]
 _SPACE = 100e3
 # smallest singular value of the partial derivatives at which a position is well defined
 _SINGULAR = 1e-6
+# A position with a smaller one is well defined if the sum of squares grows by more than _FLAT at a distance
+# of _NUDGE, in units of the size of the network
+_NUDGE = 1e-2
+_FLAT = 1e-12
 # largest distance of the target, in units of the size of the network of stations
 _FAR = 1e4
 
@@ -32,6 +36,7 @@ def trilaterate(
     *,
     offset: bool = False,
     near: tuple | None = None,
+    alt: FloatLike | None = None,
     ell: Ellipsoid | None = None,
     deg: bool = True,
 ) -> tuple:
@@ -59,6 +64,9 @@ def trilaterate(
     near : tuple, optional
         latitude, longitude and altitude near to the target, to choose between two positions
         that fit the ranges
+    alt : array-like float, optional
+        altitude of the target above the ellipsoid [meters], if it is known, such as for a vehicle or
+        transmitter on the ground. This needs one station less.
     ell : Ellipsoid, optional
         reference ellipsoid
     deg : bool, optional
@@ -76,16 +84,21 @@ def trilaterate(
         the error that all ranges have [meters]. Zero if ``offset`` is False.
     miss : array-like float
         root mean square difference between the ranges and those from the position found [meters].
-        Zero if they agree, as they always do with the least number of stations.
+        Zero if they agree. It is large if the ranges can't be from one place.
 
     Stations with NaN values aren't used. Results are NaN if there are too few, or if the stations and
-    the target don't determine a position, such as stations on a line.
+    the target don't determine a position, such as stations on a line. Results are also NaN where ``near``
+    or ``alt`` is.
 
     Stations that are on a plane can't tell which side of it the target is on. This includes any three
     stations, and nearly all stations on the ground. Of two positions that fit about equally, the
     result is the higher one for stations below 100 km of altitude, and the one nearest to the surface
-    for satellites. Use ``near`` for a target that is below stations on aircraft. For a target near
-    to the plane of the stations, such as both on the ground, the altitude is uncertain.
+    for satellites. Use ``near`` for a target that is below stations on aircraft.
+
+    For a target near to the plane of the stations, such as both on the ground, the altitude is
+    uncertain: small errors of the ranges change it a lot. Give ``alt`` if it is known, which makes the
+    horizontal position better too. Of two positions that fit about equally, the result is then the one
+    nearest to the middle of the stations. Two stations always have two, so they need ``near``.
 
     Ranges must be corrected for the atmosphere and for clocks of satellites. The Earth turns while a
     signal travels from a satellite: see ``pymap3d.signals.signal_path()``.
@@ -111,21 +124,25 @@ def trilaterate(
         raise ValueError("lat0, lon0, h0 and srange must have a value for each station")
     if len({len(v) for v in values}) != 1:
         raise ValueError("lat0, lon0, h0 and srange must have the same number of stations")
-    least = 4 if offset else 3
+    least = (4 if offset else 3) - (alt is not None)
     if len(values[0]) < least:
         raise ValueError(f"at least {least} stations are needed")
+    if least == 2 and len(values[0]) == 2 and near is None:
+        raise ValueError("two stations give two positions, so near is needed to choose one")
+    if near is not None and len(near) != 3:
+        raise ValueError("near must be a latitude, longitude and altitude")
 
     # stations are the last dimension from here on
-    lat, lon, alt, r = (numpy.moveaxis(v, 0, -1) for v in numpy.broadcast_arrays(*values))
-    used = numpy.isfinite(lat + lon + alt + r)
+    lat, lon, h, r = (numpy.moveaxis(v, 0, -1) for v in numpy.broadcast_arrays(*values))
+    used = numpy.isfinite(lat + lon + h + r)
     if not offset:
         used = used & (r >= 0)
-    lat, lon, alt, r = (numpy.where(used, v, 0.0) for v in (lat, lon, alt, r))
+    lat, lon, h, r = (numpy.where(used, v, 0.0) for v in (lat, lon, h, r))
     w = used.astype(float)
     count = w.sum(axis=-1)
     n = numpy.maximum(count, 1.0)
 
-    p = numpy.stack(geodetic2ecef(lat, lon, alt, ell, deg=deg), axis=-1)
+    p = numpy.stack(geodetic2ecef(lat, lon, h, ell, deg=deg), axis=-1)
     # relative to the middle of the stations, to keep precision, and in units of their mean distance
     middle = (w[..., None] * p).sum(axis=-2) / n[..., None]
     p = w[..., None] * (p - middle[..., None, :])
@@ -133,28 +150,62 @@ def trilaterate(
     size = numpy.where(size > 0, size, 1.0)
     p = p / size[..., None, None]
     r = r / size[..., None]
-    space = (w * alt).sum(axis=-1) / n > _SPACE
+    space = (w * h).sum(axis=-1) / n > _SPACE
+
+    # with two stations, near is needed
+    known = (count >= least) & ((count > 2) | (near is not None))
+
+    surface = None
+    if alt is not None:
+        height = numpy.asarray(alt, dtype=float)
+        known = known & numpy.isfinite(height)
+        height = numpy.broadcast_to(numpy.where(numpy.isfinite(height), height, 0.0), count.shape)
+
+        def surface(x) -> tuple:
+            """The place at the known altitude above or below x, and the directions east and north"""
+            xyz = middle + size[..., None] * x
+            la, lo, _ = ecef2geodetic(xyz[..., 0], xyz[..., 1], xyz[..., 2], ell, deg=False)
+            xyz = numpy.stack(geodetic2ecef(la, lo, height, ell, deg=False), axis=-1)
+            east = (-numpy.sin(lo), numpy.cos(lo), 0 * lo)
+            north = (-numpy.sin(la) * numpy.cos(lo), -numpy.sin(la) * numpy.sin(lo), numpy.cos(la))
+            axes = numpy.stack((numpy.stack(east, axis=-1), numpy.stack(north, axis=-1)), axis=-1)
+            return (xyz - middle) / size[..., None], axes
+
+    place = None
+    if near is not None:
+        spot = [numpy.asarray(v, dtype=float) for v in near]
+        given = numpy.isfinite(sum(spot))
+        known = known & given
+        spot = [numpy.where(given, v, 0.0) for v in spot]
+        place = numpy.stack(geodetic2ecef(*spot, ell, deg=deg), axis=-1)  # type: ignore
+        place = numpy.broadcast_to((place - middle) / size[..., None], middle.shape)
+
+    # stations on a line can't tell where around it the target is
+    spread = numpy.linalg.eigvalsh(numpy.einsum("...ki,...kj->...ij", p, p))
+    line = spread[..., 1] <= 1e-12 * spread[..., 2]
+    if surface is None:
+        known = known & ~line
 
     starts = _starts(p, r, w, n, offset)
-    if near is not None:
-        place = numpy.stack(
-            numpy.broadcast_arrays(*geodetic2ecef(*near, ell, deg=deg)), axis=-1  # type: ignore
-        )
-        place = numpy.broadcast_to((place - middle) / size[..., None], middle.shape)
+    if surface is not None:
+        starts += _search(p, r, w, n, offset, surface)
+    if place is not None:
         starts.append(place)
 
     found = []
     for x in starts:
-        x, error, miss, good = _adjust(x, p, r, w, n, offset)
+        x, error, miss, good = _adjust(x, p, r, w, n, offset, surface)
         xyz = middle + size[..., None] * x
-        good = good & (count >= least)
+        good = good & known
         xyz = numpy.where(good[..., None], xyz, 1e7)
         out = ecef2geodetic(xyz[..., 0], xyz[..., 1], xyz[..., 2], ell, deg=deg)
-        if near is None:
-            # the least is best
-            rank = numpy.where(space, abs(out[2]), -out[2])
-        else:
+        # the least is best
+        if place is not None:
             rank = ((x - place) ** 2).sum(axis=-1)
+        elif surface is not None:
+            rank = (x**2).sum(axis=-1)
+        else:
+            rank = numpy.where(space, abs(out[2]), -out[2])
         found.append((good, miss * size, rank, (*out, error * size, miss * size)))
 
     # all that fit about as well as the best one
@@ -222,43 +273,81 @@ def _starts(p, r, w, n, offset: bool) -> list[Any]:
     return starts
 
 
-def _adjust(x, p, r, w, n, offset: bool) -> tuple:
-    """Least squares by the method of Levenberg and Marquardt, for all positions at once"""
+def _search(p, r, w, n, offset: bool, surface) -> list[Any]:
+    """The best of many places at the known altitude, and the best of those that aren't near to it"""
 
-    def compare(x):
-        away = x[..., None, :] - p
-        dist = numpy.sqrt((away**2).sum(axis=-1))
-        difference = w * (r - dist)
-        # the best error for this position is the mean
-        error = difference.sum(axis=-1) / n if offset else numpy.zeros_like(n)
-        difference = difference - w * error[..., None]
-        return away, dist, difference, error, (difference**2).sum(axis=-1)
+    middle, axes = surface(numpy.zeros(n.shape + (3,)))
+    turn = numpy.arange(12) * numpy.pi / 6
+    places = [middle]
+    for ring in (0.4, 1.0, 2.5, 8.0):
+        for t in turn:
+            step = axes @ numpy.array((numpy.sin(t), numpy.cos(t)))
+            places.append(surface(middle + ring * step)[0])
+    tries = numpy.stack(places)
+    squares = numpy.stack([_compare(x, p, r, w, n, offset)[4] for x in tries])
 
-    def partials(away, dist):
+    first = numpy.take_along_axis(tries, squares.argmin(axis=0)[None, ..., None], axis=0)[0]
+    away = numpy.sqrt(((tries - first) ** 2).sum(axis=-1))
+    squares = numpy.where(
+        away > 0.7 * numpy.sqrt(((first - middle) ** 2).sum(axis=-1)), squares, 1e300
+    )
+    squares = numpy.where(away > 0, squares, numpy.inf)
+    second = numpy.take_along_axis(tries, squares.argmin(axis=0)[None, ..., None], axis=0)[0]
+
+    return [first, second]
+
+
+def _compare(x, p, r, w, n, offset: bool) -> tuple:
+    """Differences of the ranges from those of position x"""
+
+    away = x[..., None, :] - p
+    dist = numpy.sqrt((away**2).sum(axis=-1))
+    difference = w * (r - dist)
+    # the best error for this position is the mean
+    error = difference.sum(axis=-1) / n if offset else numpy.zeros_like(n)
+    difference = difference - w * error[..., None]
+
+    return away, dist, difference, error, (difference**2).sum(axis=-1)
+
+
+def _adjust(x, p, r, w, n, offset: bool, surface=None) -> tuple:
+    """
+    Least squares by the method of Levenberg and Marquardt, for all positions at once
+
+    With ``surface``, only positions at the known altitude are considered.
+    """
+
+    def partials(away, dist, axes):
         unit = w[..., None] * away / numpy.maximum(dist, 1e-12)[..., None]
         if offset:
             unit = unit - w[..., None] * (unit.sum(axis=-2) / n[..., None])[..., None, :]
-        return unit
+        return unit @ axes
 
-    away, dist, difference, error, squares = compare(x)
+    size3 = n.shape + (3, 3)
+    place = surface or (lambda x: (x, numpy.broadcast_to(numpy.eye(3), size3)))
+
+    x, axes = place(x)
+    away, dist, difference, error, squares = _compare(x, p, r, w, n, offset)
+    identity = numpy.eye(axes.shape[-1])
     damp = numpy.full(n.shape, 1e-3)
     left = numpy.full(n.shape, numpy.inf)
-    for _ in range(100):
-        unit = partials(away, dist)
+    for _ in range(200):
+        unit = partials(away, dist, axes)
         normal = numpy.einsum("...ki,...kj->...ij", unit, unit)
         gradient = numpy.einsum("...ki,...k->...i", unit, difference)
         size = numpy.trace(normal, axis1=-2, axis2=-1)
         size = numpy.where(size > 0, size, 1.0)
         # the last term only prevents a division by zero
-        more = (damp * 1e-3 * size + 1e-15 * size)[..., None, None] * numpy.eye(3)
-        diagonal = normal * numpy.eye(3) * damp[..., None, None]
-        move = numpy.linalg.solve(normal + diagonal + more, gradient[..., None])[..., 0]
+        more = (damp * 1e-3 * size + 1e-15 * size)[..., None, None] * identity
+        diagonal = normal * identity * damp[..., None, None]
+        move = numpy.linalg.solve(normal + diagonal + more, gradient[..., None])
+        move = (axes @ move)[..., 0]
 
-        new = compare(x + move)
-        better = new[4] <= squares
-        x = numpy.where(better[..., None], x + move, x)
-        now = (away, dist, difference, error, squares)
-        away, dist, difference, error, squares = (
+        new_x, new_axes = place(x + move)
+        new = (new_x, new_axes, *_compare(new_x, p, r, w, n, offset))
+        better = new[6] <= squares
+        now = (x, axes, away, dist, difference, error, squares)
+        x, axes, away, dist, difference, error, squares = (
             numpy.where(better.reshape(better.shape + (1,) * (a.ndim - better.ndim)), a, b)
             for a, b in zip(new, now)
         )
@@ -266,10 +355,18 @@ def _adjust(x, p, r, w, n, offset: bool) -> tuple:
         left = numpy.where(better | (length < 1e-9), length, left)
         damp = numpy.where(better, damp / 10, damp * 10)
         damp = numpy.clip(damp, 1e-15, 1e10)
-        if (left < 1e-13).all() or (~better & (length < 1e-13)).all():
+        # rounding doesn't allow much less
+        if (left < 1e-12).all() or (~better & (length < 1e-12)).all():
             break
 
-    strength = numpy.linalg.svd(partials(away, dist), compute_uv=False)
-    good = (strength[..., 2] > _SINGULAR) & (left < 1e-7) & ((x**2).sum(axis=-1) < _FAR**2)
+    _, strength, directions = numpy.linalg.svd(partials(away, dist, axes), full_matrices=False)
+    good = strength[..., -1] > _SINGULAR
+    if surface is None:
+        # Near the plane of the stations, ranges hardly change with the distance from it, but both ways they
+        # fit worse. That is a position too, if they aren't the same all along a line.
+        weak = _NUDGE * directions[..., -1, :]
+        worse = [_compare(x + v, p, r, w, n, offset)[4] - squares for v in (weak, -weak)]
+        good = good | ((strength[..., 1] > _SINGULAR) & (worse[0] > _FLAT) & (worse[1] > _FLAT))
+    good = good & (left < 1e-6) & ((x**2).sum(axis=-1) < _FAR**2)
 
     return x, error, numpy.sqrt(squares / n), good

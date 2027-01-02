@@ -656,6 +656,13 @@ ranges = (arrival_times - arrival_times.min()) * 299792458
 lat, lon, alt, error, miss = pm.trilaterate(site_lats, site_lons, site_alts, ranges, offset=True)
 ```
 
+For a target on the ground, give its altitude if it is known. Ranges from other places on the ground don't
+tell it well:
+
+```python
+lat, lon, alt, _, miss = pm.trilaterate(site_lats, site_lons, site_alts, distances, alt=250)
+```
+
 ### UTM
 
 In pure Python, so that UTM alone doesn't need a compiled dependency such as PROJ. NumPy is optional:
