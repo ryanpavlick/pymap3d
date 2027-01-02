@@ -18,6 +18,9 @@
 | `pymap3d.signals` | distance that a signal from a satellite travels while the Earth turns |
 | `pymap3d.ellipsoid` `pymap3d.latitude` `pymap3d.rcurve` `pymap3d.rsphere` `pymap3d.geoid` | the shape of the Earth and other planets |
 | `pymap3d.triangulation` | position from directions measured at two or more places, or to three or more landmarks |
+| `pymap3d.trilateration` | position from distances, or from arrival times of a signal |
+| `pymap3d.utm` | UTM map coordinates, without a compiled dependency |
+| `pymap3d.navigation` | rotation of north, east, down axes, for inertial navigation |
 | `pymap3d.itrf` | versions of ITRF and WGS84, motion of plates |
 | `pymap3d.gravity` | normal gravity, geopotential altitude |
 | `pymap3d.covariance` `pymap3d.jacobian` | uncertainty, dilution of precision, partial derivatives |

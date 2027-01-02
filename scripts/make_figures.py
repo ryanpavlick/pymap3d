@@ -41,6 +41,8 @@ from pymap3d.polygons import path_in_polygon, path_polygon_crossings, path_polyg
 from pymap3d.refraction import apparent_elevation
 from pymap3d.tracks import ellipse1, scircle1, track1
 from pymap3d.triangulation import resection, triangulate
+from pymap3d.trilateration import trilaterate
+from pymap3d.utm import utm2geodetic
 from pymap3d.vincenty import track2, vdist
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
@@ -677,6 +679,54 @@ def resection_circles():
     return fig
 
 
+def trilateration():
+    """Circles around three stations, which meet at the target"""
+    fig, ax = plt.subplots(figsize=(5.8, 4.8))
+    lat0, lon0 = 50, 10
+    sites = np.array(((-20e3, -8e3, 0), (22e3, -14e3, 0), (6e3, 24e3, 0)))
+    target = np.array((3e3, 2e3, 200))
+    lat, lon, alt = pm.enu2geodetic(*sites.T, lat0, lon0, 0)
+    srange = np.linalg.norm(sites - target, axis=1)
+    found = pm.geodetic2enu(*trilaterate(lat, lon, alt, srange)[:3], lat0, lon0, 0)
+    turn = np.linspace(0, 2 * np.pi, 200)
+    for i, (site, r) in enumerate(zip(sites, srange)):
+        ax.plot(
+            (site[0] + r * np.cos(turn)) / 1e3,
+            (site[1] + r * np.sin(turn)) / 1e3,
+            color=BLUE,
+            lw=1.5,
+            label="" if i else "measured distance",
+        )
+        ax.plot(*(np.array((site, target))[:, :2].T / 1e3), ":", color=GRAY, lw=1.2)
+    ax.plot(*(sites[:, :2].T / 1e3), "^", color=INK, ms=9, label="station")
+    ax.plot(
+        found[0] / 1e3, found[1] / 1e3, "o", color=ORANGE, ms=9, mec="white", label="trilaterate()"
+    )
+    ax.set_aspect("equal")
+    ax.set(xlabel="east [km]", ylabel="north [km]")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3)
+    return fig
+
+
+def utm_grid():
+    """Lines of the grid of a zone, on a map with straight meridians and parallels"""
+    fig, ax = plt.subplots(figsize=(5.2, 5.2))
+    for i, easting in enumerate(range(100000, 1000000, 100000)):
+        lat, lon = utm2geodetic(easting, np.linspace(6.2e6, 7.5e6, 100), 32)
+        ax.plot(lon, lat, color=BLUE, lw=1.3, label="" if i else "UTM grid, every 100 km")
+    for northing in range(6200000, 7600000, 100000):
+        lat, lon = utm2geodetic(np.linspace(1e5, 9e5, 100), northing, 32)
+        ax.plot(lon, lat, color=BLUE, lw=1.3)
+    for i, edge in enumerate((6, 12)):
+        ax.axvline(edge, color=INK, lw=1.5, label="" if i else "edge of zone 32")
+    ax.axvline(9, color=ORANGE, lw=1.5, ls="--", label="middle of the zone")
+    ax.set(xlabel="longitude [degrees]", ylabel="latitude [degrees]", xlim=(5, 13), ylim=(58, 66))
+    ax.set_aspect(1 / np.cos(np.radians(62)))
+    ax.grid(False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncols=3, columnspacing=1.2)
+    return fig
+
+
 def orbit_axes():
     """LVLH and VNB axes on an eccentric orbit, in the plane of the orbit"""
     fig, ax = drawing(5.6, 4.4)
@@ -839,6 +889,8 @@ FIGURES = {
     "camera_terrain": camera_terrain,
     "triangulation": triangulation,
     "resection": resection_circles,
+    "trilateration": trilateration,
+    "utm": utm_grid,
     "orbit_axes": orbit_axes,
     "earth_orientation": earth_orientation,
     "sky": sky,

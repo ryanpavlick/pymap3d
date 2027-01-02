@@ -383,7 +383,9 @@ quaternion_norm quaternion_normalize quaternion_rotate quaternion_interpolate
 ecef2aer_state aer2ecef_state enu2aer_state aer2enu_state
 ecef2bodyaer bodyaer2ecef geodetic2bodyaer bodyaer2geodetic
 point_in_polygon path_in_polygon path_polygon_crossings path_polygon_distance
-triangulate resection
+triangulate resection trilaterate
+geodetic2utm utm2geodetic utm_zone
+earth_rate transport_rate
 itrf2itrf plate_velocity
 normal_gravity altitude2geopotential geopotential2altitude
 geodetic2ecef_jacobian ecef2geodetic_jacobian aer2enu_jacobian enu2aer_jacobian
@@ -635,6 +637,43 @@ zero, such as the heading of a boat, which is found too:
 
 ```python
 lat, lon, heading, miss = pm.resection(landmark_lats, landmark_lons, directions)
+```
+
+### Position from distances or arrival times
+
+From the distances to three or more stations:
+
+```python
+lat, lon, alt, _, miss = pm.trilaterate(site_lats, site_lons, site_alts, distances)
+```
+
+Or from the times that a signal arrives at four or more stations (TDOA, multilateration). Pseudoranges of
+GPS satellites work the same way:
+
+```python
+ranges = (arrival_times - arrival_times.min()) * 299792458
+lat, lon, alt, error, miss = pm.trilaterate(site_lats, site_lons, site_alts, ranges, offset=True)
+```
+
+### UTM
+
+In pure Python, so that UTM alone doesn't need a compiled dependency such as PROJ. NumPy is optional:
+
+```python
+easting, northing, zone, north = pm.geodetic2utm(lat, lon)
+lat, lon = pm.utm2geodetic(easting, northing, zone, north)
+```
+
+For other projections, national grids and datums, use [pyproj](https://pyproj4.github.io/pyproj/). Results
+for UTM are the same.
+
+### Inertial navigation
+
+How north, east, down axes turn with the Earth, and with the motion of a vehicle, in degrees/second:
+
+```python
+north, east, down = pm.earth_rate(lat)
+north, east, down = pm.transport_rate(lat, alt, v_north, v_east)
 ```
 
 ### Versions of ITRF and WGS84

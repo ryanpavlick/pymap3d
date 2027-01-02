@@ -49,6 +49,12 @@ Check these before upgrading from 3.2.0.
 * Position from azimuth and elevation measured at two or more places: `triangulate()`.
 * Position and heading of an observer from horizontal directions to three or more landmarks:
   `resection()`.
+* Position from distances to three or more stations, or from arrival times of a signal at four or more
+  (TDOA, and pseudoranges of satellite navigation): `trilaterate()`.
+* UTM coordinates in pure Python, for programs that don't want a compiled dependency: `geodetic2utm()`,
+  `utm2geodetic()`, `utm_zone()`.
+* Rotation of north, east, down axes with the Earth and with the motion of a vehicle, for inertial
+  navigation: `earth_rate()`, `transport_rate()`.
 * Versions of ITRF and WGS84, such as ITRF2014 and WGS84 (G2139), at any date: `itrf2itrf()`, and the
   velocity of points on 13 plates: `plate_velocity()`.
 * Normal gravity at any altitude: `normal_gravity()`, and geopotential altitude: `altitude2geopotential()`,
@@ -98,7 +104,8 @@ Check these before upgrading from 3.2.0.
 * Latitude and longitude from and to text in degrees, minutes and seconds: `text2geodetic()`,
   `geodetic2text()`.
 * Local coordinates with a fixed origin and azimuth: `LocalFrame`, also found from points that are known
-  in both local and geodetic coordinates: `LocalFrame.fit()`.
+  in both local and geodetic coordinates: `LocalFrame.fit()`. The scale can be found too, such as for a 3D
+  model made from photos.
 * Wrap and subtract angles, and convert azimuths to angles counterclockwise from east: `wrap180()`,
   `wrap360()`, `angle_difference()`, `azimuth2polar()`, `polar2azimuth()`.
 * Points along a geodesic from a heading, and around a small circle or ellipse, like Matlab:
